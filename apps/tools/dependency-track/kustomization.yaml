@@ -7,6 +7,7 @@ resources:
   - cluster.yaml
   - pvc.yaml
   - routes.yaml
+  - external-secrets.yaml
   - sbom-upload.yaml
   - network-policy.yaml
   # the dump CronJob with its backup hook and restore check is a layer of its own: the hook component selects its source CronJob by kind

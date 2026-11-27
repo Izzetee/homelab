@@ -4,6 +4,7 @@ argocd
 authentik
 cert-manager
 cloudflared
+dependency-track
 external-dns
 garage
 hubble-ui

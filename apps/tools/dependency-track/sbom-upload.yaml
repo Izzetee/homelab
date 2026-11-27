@@ -16,7 +16,7 @@ metadata:
 spec:
   schedule: "20 0,4-23 * * *"
   timeZone: Etc/UTC
-  suspend: true
+  suspend: false
   startingDeadlineSeconds: 600
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
@@ -53,6 +53,8 @@ spec:
                     secretKeyRef:
                       name: sbom-upload
                       key: api-key
+                - name: DRY_RUN
+                  value: "1"
                 - name: HOME
                   value: /tmp
               resources:
