@@ -5,3 +5,4 @@ resources:
   - service.yaml
   - routes.yaml
   - network-policy.yaml
+  - drill-day.yaml
