@@ -5,5 +5,6 @@ agent_config_yaml: |
   node-label:
     - homelab.io/node-class=pi
     - homelab.io/penpot=true
+    - homelab.io/drill-day=1
   node-taint:
     - homelab.io/pi=true:NoSchedule
