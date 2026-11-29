@@ -12,9 +12,8 @@ description: Get credentials into one command's environment and create app value
 ## Reading
 
 `homelab-bao names` lists the entry names. `homelab-bao check <entry>` shows field names and the version. `homelab-bao run <entry>[,<entry>] -- <command>` runs the command
-with the fields as environment variables: `github` (`GH_TOKEN`), `ghcr` (`GHCR_PULL_TOKEN`), `cloudflare-dns` (`CLOUDFLARE_API_TOKEN`), `cloudflare-access`
-(`CLOUDFLARE_ACCESS_TOKEN`, `CLOUDFLARE_ACCESS_EMAIL`, `CLOUDFLARE_ACCOUNT_ID`), `door-scan` (`DOOR_SCAN_SSH_KEY`, `DOOR_SCAN_TARGET`, `DOOR_SCAN_KNOWN_HOST`), `renewal-check`,
-`wiki-pi` and `wiki-herdr` (`WIKI_TOKEN`). Take only the entries the command needs.
+with the fields as environment variables: `github` (`GH_TOKEN`), `ghcr` (`GHCR_PULL_TOKEN`), `cloudflare-access` (`CLOUDFLARE_ACCESS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`),
+`door-scan` (`DOOR_SCAN_SSH_KEY`, `DOOR_SCAN_TARGET`, `DOOR_SCAN_KNOWN_HOST`), `wiki-pi` and `wiki-herdr` (`WIKI_TOKEN`). Take only the entries the command needs.
 
 ## Creating app values
 

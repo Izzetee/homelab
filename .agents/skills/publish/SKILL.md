@@ -7,7 +7,7 @@ description: Publish a change: install and check the door, dry-run, push, open a
 
 ## The door
 
-`homelab-door` is the only way to push, to write pull request text and to merge. Run it as `homelab-bao run github,door-scan -- homelab-door <mode>` (add `cloudflare-access` when a route is opted in).
+`homelab-door` is the only way to push, to write pull request text and to merge. Run it every time as `homelab-bao run github,door-scan,cloudflare-access -- homelab-door <mode>`.
 
 - `homelab-door install` once per clone (launcher, pre-push hook, identity, credential helper), then `homelab-door doctor`: every line `OK`.
 - `homelab-door --dry-run <branch>`: every check on the range, nothing pushed. Fix every `FAIL` line.
