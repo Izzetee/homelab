@@ -38,9 +38,10 @@ bao_call() {
   [[ -s $TOKEN_FILE ]] || return 1
   BAO_ADDR=$ADDR BAO_TOKEN=$(cat "$TOKEN_FILE") "$BAO" "$@"
 }
-need_login() { [[ -s $TOKEN_FILE ]] || fail "login needed"; }
 # lookup: JSON of the token
 lookup() { bao_call token lookup -format=json 2>/dev/null; }
+# a token file that no longer works (expired, revoked) is a missing login too; the lookup output is discarded
+need_login() { [[ -s $TOKEN_FILE ]] && lookup >/dev/null || fail "login needed"; }
 
 do_login() {
   check_cli
