@@ -5,6 +5,7 @@ config:
   sensitiveHeaders:
     - authorization
     - api-key
+    - x-api-key
     - cookie
     - set-cookie
   tracing:
@@ -45,7 +46,6 @@ ui:
     csrf: {}
 llm:
   pathPrefix: /openai
-  discovery: disabled
   policies:
     apiKey:
       mode: strict
@@ -60,9 +60,20 @@ llm:
         - keyHash: $AGW_HASH_OPEN_WEBUI
           metadata:
             client: open-webui
+          allowedModels:
+            - foundry/*
+            - copilot/claude-*
+            - copilot/gpt-3*
+            - copilot/gpt-4*
+            - copilot/text-embedding-*
+            - lmstudio/*
         - keyHash: $AGW_HASH_MAC
           metadata:
             client: mac
+          allowedModels:
+            - foundry/*
+            - copilot/*
+            - lmstudio/*
     localRateLimit:
       - type: requests
         maxTokens: 60
@@ -74,6 +85,47 @@ llm:
         tokensPerFill: 500000
         fillInterval: 1h
         key: apiKey.client
+  providers:
+    - name: foundry-openai
+      provider: openAI
+      params:
+        baseUrl: https://${AZURE_FOUNDRY_RESOURCE}-resource.services.ai.azure.com/openai/v1
+      defaults:
+        auth:
+          key:
+            value:
+              file: /var/run/agentgateway/foundry/FOUNDRY_API_KEY
+            location:
+              header:
+                name: api-key
+        requestHeaders:
+          remove:
+            - authorization
+    - name: foundry-anthropic
+      provider: anthropic
+      params:
+        baseUrl: https://${AZURE_FOUNDRY_RESOURCE}-resource.services.ai.azure.com/anthropic/v1
+      defaults:
+        auth:
+          key:
+            value:
+              file: /var/run/agentgateway/foundry/FOUNDRY_API_KEY
+            location:
+              header:
+                name: api-key
+        requestHeaders:
+          remove:
+            - authorization
+    - name: copilot
+      provider: copilot
+      params:
+        baseUrl: $COPILOT_BASE_URL
+        apiKey:
+          file: /var/run/agentgateway/copilot/GH_COPILOT_TOKEN
+      defaults:
+        requestHeaders:
+          remove:
+            - api-key
   models:
     - name: $AZURE_OPENAI_MODEL
       provider: openAI
@@ -89,6 +141,191 @@ llm:
       requestHeaders:
         remove:
           - authorization
+    - name: foundry/claude-*
+      provider:
+        reference: foundry-anthropic
+      transformation:
+        model: llmRequest.model.stripPrefix("foundry/")
+    - name: foundry/*
+      provider:
+        reference: foundry-openai
+      transformation:
+        model: llmRequest.model.stripPrefix("foundry/")
+    - name: copilot/claude-haiku-4.5
+      provider:
+        reference: copilot
+      params:
+        model: claude-haiku-4.5
+    - name: copilot/claude-haiku-5.5
+      provider:
+        reference: copilot
+      params:
+        model: claude-haiku-5.5
+    - name: copilot/claude-opus-5
+      provider:
+        reference: copilot
+      params:
+        model: claude-opus-5
+    - name: copilot/claude-opus-5.5
+      provider:
+        reference: copilot
+      params:
+        model: claude-opus-5.5
+    - name: copilot/claude-sonnet-5
+      provider:
+        reference: copilot
+      params:
+        model: claude-sonnet-5
+    - name: copilot/claude-sonnet-5.5
+      provider:
+        reference: copilot
+      params:
+        model: claude-sonnet-5.5
+    - name: copilot/gpt-3.5-turbo
+      provider:
+        reference: copilot
+      params:
+        model: gpt-3.5-turbo
+    - name: copilot/gpt-3.5-turbo-0613
+      provider:
+        reference: copilot
+      params:
+        model: gpt-3.5-turbo-0613
+    - name: copilot/gpt-4
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4
+    - name: copilot/gpt-4-0613
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4-0613
+    - name: copilot/gpt-4-o-preview
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4-o-preview
+    - name: copilot/gpt-4.1
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4.1
+    - name: copilot/gpt-4.1-2025-04-14
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4.1-2025-04-14
+    - name: copilot/gpt-4o
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4o
+    - name: copilot/gpt-4o-2024-05-13
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4o-2024-05-13
+    - name: copilot/gpt-4o-2024-08-06
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4o-2024-08-06
+    - name: copilot/gpt-4o-2024-11-20
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4o-2024-11-20
+    - name: copilot/gpt-4o-mini
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4o-mini
+    - name: copilot/gpt-4o-mini-2024-07-18
+      provider:
+        reference: copilot
+      params:
+        model: gpt-4o-mini-2024-07-18
+    - name: copilot/gpt-5.3-codex
+      provider:
+        reference: copilot
+      params:
+        model: gpt-5.3-codex
+    - name: copilot/gpt-5.6-luna
+      provider:
+        reference: copilot
+      params:
+        model: gpt-5.6-luna
+    - name: copilot/gpt-5.6-sol
+      provider:
+        reference: copilot
+      params:
+        model: gpt-5.6-sol
+    - name: copilot/gpt-6-astra
+      provider:
+        reference: copilot
+      params:
+        model: gpt-6-astra
+    - name: copilot/gpt-6-luna
+      provider:
+        reference: copilot
+      params:
+        model: gpt-6-luna
+    - name: copilot/gpt-6-sol
+      provider:
+        reference: copilot
+      params:
+        model: gpt-6-sol
+    - name: copilot/gpt-6.1-sol
+      provider:
+        reference: copilot
+      params:
+        model: gpt-6.1-sol
+    - name: copilot/gpt-6.1-terra
+      provider:
+        reference: copilot
+      params:
+        model: gpt-6.1-terra
+    - name: copilot/gpt-6.2-astra
+      provider:
+        reference: copilot
+      params:
+        model: gpt-6.2-astra
+    - name: copilot/gpt-6.2-sol
+      provider:
+        reference: copilot
+      params:
+        model: gpt-6.2-sol
+    - name: copilot/mai-code-1.1-flash
+      provider:
+        reference: copilot
+      params:
+        model: mai-code-1.1-flash
+    - name: copilot/mai-code-2
+      provider:
+        reference: copilot
+      params:
+        model: mai-code-2
+    - name: copilot/mai-code-2-flash
+      provider:
+        reference: copilot
+      params:
+        model: mai-code-2-flash
+    - name: copilot/text-embedding-3-small
+      provider:
+        reference: copilot
+      params:
+        model: text-embedding-3-small
+    - name: copilot/text-embedding-3-small-inference
+      provider:
+        reference: copilot
+      params:
+        model: text-embedding-3-small-inference
+    - name: copilot/text-embedding-ada-002
+      provider:
+        reference: copilot
+      params:
+        model: text-embedding-ada-002
     - name: lmstudio/*
       provider:
         custom:
