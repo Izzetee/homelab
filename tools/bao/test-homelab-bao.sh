@@ -156,6 +156,30 @@ HOMELAB_BAO_TTY=$t/tty.in hb put-entered canary typed key
 grep -qF -- "$CT" "$t/state/argv.log" && bad "entered value in argv" || ok "the entered value is in no call's arguments"
 leftovers && ok "no temp file left after put-entered" || bad "temp left after entered"
 
+# ---- an expired token, every mode that needs the store says FAIL login needed after one token lookup, nothing is read or written
+python3 - "$t/state/state.json" <<'PYX'
+import json, sys
+s = json.load(open(sys.argv[1]))
+s["ttl"] = 0
+json.dump(s, open(sys.argv[1], "w"))
+PYX
+n_argv=$(wc -l <"$t/state/argv.log")
+n_req=$(reqs | wc -l | tr -d ' ')
+all=""
+for m in status names "check ghcr" "run ghcr -- true" "put-generated canary late k"; do
+  # shellcheck disable=SC2086
+  hb $m
+  all+=$out$'\n'
+  [[ $rc != 0 && $out == 'FAIL login needed' ]] && ok "expired login, '$m' prints FAIL login needed" || bad "expired $m: rc=$rc $out"
+done
+new_argv=$(tail -n +"$((n_argv + 1))" "$t/state/argv.log")
+[[ $new_argv == *'token lookup'* && -z $(grep -vE '^(version|token lookup -format=json)$' <<<"$new_argv" || true) ]] && ok "expired login, the calls are the version and the token lookup only (no read, list, write)" || bad "expired token argv: $new_argv"
+[[ $(reqs | wc -l | tr -d ' ') == "$n_req" ]] && ok "expired login, the request log is unchanged" || bad "expired login, a request was served"
+[[ $all != *"$STUB_TOKEN_SUFFIX"* ]] && ok "expired login, the token (the lookup's id) is in no output" || bad "token in the output of an expired login"
+hb login
+hb status
+[[ $rc == 0 && $out == *'ttl=3600s'* && $out != *"$STUB_TOKEN_SUFFIX"* ]] && ok "a lookup that returns the token id does not leak it into status" || bad "status after relogin: rc=$rc $out"
+
 # ---- version pin, logout, static rules
 STUB_VERSION='OpenBao v2.6.0 (x)' hb status
 [[ $rc != 0 && $out == *'FAIL bao 2.7.2 is required'* ]] && ok "another bao version: FAIL (pinned)" || bad "version: rc=$rc $out"

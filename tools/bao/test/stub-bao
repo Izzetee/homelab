@@ -52,7 +52,7 @@ if tok is None or tok != s["tk"] or s["revoked"] or s["ttl"] <= 0:
     deny()
 if a[:2] == ["token", "lookup"]:
     log("requests.log", "LOOKUP")
-    print(json.dumps({"data": {"policies": ["default", "apps-create", "agents-read"], "ttl": s["ttl"], "renewable": True}}))
+    print(json.dumps({"data": {"policies": ["default", "apps-create", "agents-read"], "ttl": s["ttl"], "renewable": True, "id": s["tk"]}}))
 elif a[:2] == ["token", "renew"]:
     log("requests.log", "RENEW")
     s["ttl"] = 3600
