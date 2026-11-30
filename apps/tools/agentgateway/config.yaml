@@ -85,6 +85,14 @@ llm:
         tokensPerFill: 500000
         fillInterval: 1h
         key: apiKey.client
+    cors:
+      allowOrigins:
+        - https://agw.lan.chill-town.de
+      allowHeaders:
+        - '*'
+      allowMethods:
+        - GET
+        - POST
   providers:
     - name: foundry-openai
       provider: openAI
