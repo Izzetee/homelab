@@ -72,6 +72,7 @@ spec:
         - matchPattern: "*.services.ai.azure.com"
         - matchPattern: "*.openai.azure.com"
         - matchPattern: "*.cognitiveservices.azure.com"
+        - matchPattern: "copilot-api.*.ghe.com"
       toPorts:
         - ports:
             - port: "443"

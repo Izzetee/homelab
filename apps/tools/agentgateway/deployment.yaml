@@ -77,6 +77,16 @@ spec:
                 secretKeyRef:
                   name: azure-provider
                   key: AZURE_BASE_URL
+            - name: COPILOT_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: copilot-provider
+                  key: COPILOT_BASE_URL
+            - name: AZURE_FOUNDRY_RESOURCE
+              valueFrom:
+                secretKeyRef:
+                  name: foundry-provider
+                  key: AZURE_FOUNDRY_RESOURCE
             - name: AGW_UI_OIDC_SECRET
               valueFrom:
                 secretKeyRef:
@@ -126,6 +136,12 @@ spec:
             - name: azure-key
               mountPath: /var/run/agentgateway/azure
               readOnly: true
+            - name: copilot-token
+              mountPath: /var/run/agentgateway/copilot
+              readOnly: true
+            - name: foundry-key
+              mountPath: /var/run/agentgateway/foundry
+              readOnly: true
             - name: oidc-jwks
               mountPath: /var/run/agentgateway/oidc
               readOnly: true
@@ -144,6 +160,20 @@ spec:
             items:
               - key: OPENAI_GPT52_KEY
                 path: OPENAI_GPT52_KEY
+                mode: 288
+        - name: copilot-token
+          secret:
+            secretName: copilot-provider
+            items:
+              - key: GH_COPILOT_TOKEN
+                path: GH_COPILOT_TOKEN
+                mode: 288
+        - name: foundry-key
+          secret:
+            secretName: foundry-provider
+            items:
+              - key: FOUNDRY_API_KEY
+                path: FOUNDRY_API_KEY
                 mode: 288
         - name: oidc-jwks
           configMap:
