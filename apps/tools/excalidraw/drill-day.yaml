@@ -1,8 +1,0 @@
-# Inert object for a GitOps exercise; nothing reads it.
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: drill-day
-  namespace: excalidraw
-data:
-  purpose: gitops-exercise
