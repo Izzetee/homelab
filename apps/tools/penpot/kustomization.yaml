@@ -27,3 +27,4 @@ configMapGenerator:
       - RC_KNOWN=profile
       - RC_COUNTS=count=file.deleted_at objects=storage_object.deleted_at
       - RC_ASSETS=objects
+      - RC_EXTENSIONS=uuid-ossp
