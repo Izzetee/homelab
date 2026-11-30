@@ -25,3 +25,4 @@ configMapGenerator:
       - RC_KNOWN=users
       - RC_COUNTS=count=documents.deletedAt
       - RC_MANIFEST=files.sha256
+      - RC_EXTENSIONS=btree_gin,pg_trgm,unaccent,uuid-ossp
