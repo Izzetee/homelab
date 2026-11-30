@@ -101,6 +101,7 @@ llm:
         requestHeaders:
           remove:
             - authorization
+            - x-api-key
     - name: foundry-anthropic
       provider: anthropic
       params:
@@ -112,10 +113,11 @@ llm:
               file: /var/run/agentgateway/foundry/FOUNDRY_API_KEY
             location:
               header:
-                name: api-key
+                name: x-api-key
         requestHeaders:
           remove:
             - authorization
+            - api-key
     - name: copilot
       provider: copilot
       params:
@@ -126,6 +128,7 @@ llm:
         requestHeaders:
           remove:
             - api-key
+            - x-api-key
   models:
     - name: $AZURE_OPENAI_MODEL
       provider: openAI
