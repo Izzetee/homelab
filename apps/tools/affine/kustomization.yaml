@@ -24,4 +24,4 @@ configMapGenerator:
       - RC_PREFIX=affine-
       - RC_TABLES=users,workspaces
       - RC_KNOWN=users
-      - RC_EXTENSIONS=vector
+      - RC_EXTENSIONS=pgcrypto,vector
