@@ -9,3 +9,5 @@ penpot kind:Service
 penpot kind:*NetworkPolicy
 penpot env:PENPOT_FLAGS
 penpot env:PENPOT_OIDC_*
+penpot env:*JAVA*
+penpot env:JVM*

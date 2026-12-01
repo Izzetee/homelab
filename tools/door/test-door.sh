@@ -849,8 +849,8 @@ sys.dont_write_bytecode = True  # nothing is left in the tree
 sys.path.insert(0, sys.argv[1])
 import check
 from check import owner_parts
-S = {"kind:*Route", "kind:*NetworkPolicy", "env:PENPOT_FLAGS", "env:PENPOT_OIDC_*"}
-c = {"name": "be", "env": [{"name": "PENPOT_FLAGS", "value": "a"}, {"name": "PENPOT_OIDC_ROLES", "value": "g"}, {"name": "JAVA_OPTS", "value": "x"}]}
+S = {"kind:*Route", "kind:*NetworkPolicy", "env:PENPOT_FLAGS", "env:PENPOT_OIDC_*", "env:*JAVA*", "env:JVM*"}
+c = {"name": "be", "env": [{"name": "PENPOT_FLAGS", "value": "a"}, {"name": "PENPOT_OIDC_ROLES", "value": "g"}, {"name": "JAVA_OPTS", "value": "x"}, {"name": "TZ", "value": "x"}]}
 dep = {"kind": "Deployment", "metadata": {"name": "be"}, "spec": {"template": {"metadata": {"labels": {"n": "be"}}, "spec": {"initContainers": [{"name": "be"}], "containers": [c]}}}}
 cj = {"kind": "CronJob", "metadata": {"name": "d"}, "spec": {"jobTemplate": {"spec": {"template": {"spec": {"containers": [{"name": "d", "env": [{"name": "PENPOT_FLAGS", "value": "a"}]}]}}}}}}
 cnp = {"kind": "CiliumNetworkPolicy", "metadata": {"name": "p"}, "spec": {"endpointSelector": {}}}
@@ -862,7 +862,10 @@ def changed(f):
     f(docs)
     return owner_parts(docs, S) != p0
 c0 = lambda d: d[0]["spec"]["template"]["spec"]["containers"][0]
-assert not changed(lambda d: c0(d)["env"][2].update(value="y")), "an unlisted env name"
+assert not changed(lambda d: c0(d)["env"][3].update(value="y")), "an unlisted env name"
+assert changed(lambda d: c0(d)["env"][2].update(value="y")), "JAVA_OPTS is listed"
+assert changed(lambda d: c0(d)["env"].append({"name": "JAVA_TOOL_OPTIONS", "value": "y"})), "JAVA_TOOL_OPTIONS is listed"
+assert changed(lambda d: c0(d)["env"].append({"name": "JVM_OPTS", "value": "y"})), "a JVM_ name is listed"
 assert not changed(lambda d: d[3]["data"].update(a="2")), "an unlisted kind"
 assert not changed(lambda d: c0(d).update(image="new")), "an image"
 assert changed(lambda d: c0(d)["env"][0].update(value="b")), "a listed env value"
@@ -899,7 +902,7 @@ dm 60 m-oo-route --user-go "$GOOO #60 @ $(cl rev-parse m-oo-route)"
 [[ $rc == 0 && $out == *'OK merge 60'* ]] && ok "a listed part under a GO record naming the PR: merged" || bad "owner-only go: rc=$rc $out"
 # the real list: penpot's routes, entry kinds, Services, network policies, flags and OIDC settings, nothing else
 real=$(grep -vE '^[[:space:]]*(#|$)' "$ROOT/tools/door/owner-only.txt")
-[[ $real == $'penpot kind:*Route\npenpot kind:Ingress\npenpot kind:Gateway\npenpot kind:Service\npenpot kind:*NetworkPolicy\npenpot env:PENPOT_FLAGS\npenpot env:PENPOT_OIDC_*' ]] && ok "the real owner-only list: exactly penpot's seven rules" || bad "real owner-only list: $real"
+[[ $real == $'penpot kind:*Route\npenpot kind:Ingress\npenpot kind:Gateway\npenpot kind:Service\npenpot kind:*NetworkPolicy\npenpot env:PENPOT_FLAGS\npenpot env:PENPOT_OIDC_*\npenpot env:*JAVA*\npenpot env:JVM*' ]] && ok "the real owner-only list: exactly penpot's nine rules" || bad "real owner-only list: $real"
 mkbranch m-secret
 c_otherapp
 commit "A cross-app secret inside the allowed directory"
