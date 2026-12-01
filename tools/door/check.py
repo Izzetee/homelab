@@ -611,25 +611,32 @@ def owner_only(app):
     return sels
 
 
+def fold_name(x):
+    """A variable name folded like Penpot's config reader: lower case, "_" and "." as "-"."""
+    return str(x).lower().replace("_", "-").replace(".", "-")
+
+
 def owner_parts(docs, sels):
     """The listed parts of rendered documents: the set of kinds, every document of a listed kind, every env entry of a listed name, with an env
-    rule every envFrom, the command and args of every container, and the labels of every pod and pod template (labels decide which Service and
-    which policy reaches a pod). A container is keyed by its list (containers, initContainers, ephemeralContainers) and its name."""
+    rule every envFrom, the command, args, workingDir and volumeMounts of every container, the volumes of every pod spec, and the labels of every pod and
+    pod template (labels decide which Service and which policy reaches a pod). Env names compare folded like Penpot's config reader
+    (lower case, "_" and "." as "-"). A container is keyed by its list (containers, initContainers, ephemeralContainers) and its name."""
     kinds = [s[5:] for s in sels if s.startswith("kind:")]
-    envs = [s[4:] for s in sels if s.startswith("env:")]
+    envs = [fold_name(s[4:]) for s in sels if s.startswith("env:")]
     out = [json.dumps(["kinds", sorted({str(d.get("kind")) for d in docs})])]
 
     def walk(node, where):
         if isinstance(node, dict):
             if isinstance(node.get("spec"), dict) and isinstance(node["spec"].get("containers"), list):
                 out.append(json.dumps([where, "labels", (node.get("metadata") or {}).get("labels")], sort_keys=True))
+                out.append(json.dumps([where, "volumes", node["spec"].get("volumes")], sort_keys=True))
             for k, v in node.items():
                 if k in ("containers", "initContainers", "ephemeralContainers") and isinstance(v, list):
                     for c in (x for x in v if isinstance(x, dict)):
                         key = [where, k, c.get("name")]
-                        out.append(json.dumps([*key, "run", c.get("command"), c.get("args")], sort_keys=True))
+                        out.append(json.dumps([*key, "run", c.get("command"), c.get("args"), c.get("workingDir"), c.get("volumeMounts")], sort_keys=True))
                         out.extend(json.dumps([*key, e], sort_keys=True) for e in c.get("env") or []
-                                   if isinstance(e, dict) and any(fnmatch.fnmatchcase(str(e.get("name", "")), p) for p in envs))
+                                   if isinstance(e, dict) and any(fnmatch.fnmatchcase(fold_name(e.get("name", "")), p) for p in envs))
                         if envs and c.get("envFrom"):
                             out.append(json.dumps([*key, c["envFrom"]], sort_keys=True))
                 walk(v, where)
