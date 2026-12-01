@@ -118,11 +118,13 @@ spec:
           annotations:
             summary: "Backup job {{ $labels.cronjob }} in {{ $labels.namespace }} has no success for more than 26 hours"
         # A backup CronJob that was labelled homelab.io/backup=true in the last 3 days and is not any more (label removed or CronJob gone):
-        # HomelabBackupTooOld above only looks at labelled CronJobs, so this case would otherwise be silent.
+        # HomelabBackupTooOld above only looks at labelled CronJobs, so this case would otherwise be silent. Only while the namespace is
+        # Active: a CronJob that leaves with its namespace (offboarding) is no finding. The phase series are 0/1, so `== 1` is needed.
         - alert: HomelabBackupLabelLost
           expr: |
             max by (namespace, cronjob) (max_over_time(kube_cronjob_labels{label_homelab_io_backup="true"}[3d]))
               unless on (namespace, cronjob) kube_cronjob_labels{label_homelab_io_backup="true"}
+              and on (namespace) (kube_namespace_status_phase{phase="Active"} == 1)
           for: 15m
           labels:
             severity: warning
@@ -143,11 +145,12 @@ spec:
             severity: warning
           annotations:
             summary: "Restore check {{ $labels.cronjob }} in {{ $labels.namespace }} has no recent success"
-        # A restore check CronJob that was labelled recently and is not any more (label removed or CronJob gone).
+        # A restore check CronJob that was labelled recently and is not any more (label removed or CronJob gone), while its namespace is Active.
         - alert: HomelabRestoreCheckLabelLost
           expr: |
             max by (namespace, cronjob) (max_over_time(kube_cronjob_labels{label_homelab_io_restore_check="true"}[10d]))
               unless on (namespace, cronjob) kube_cronjob_labels{label_homelab_io_restore_check="true"}
+              and on (namespace) (kube_namespace_status_phase{phase="Active"} == 1)
           for: 15m
           labels:
             severity: warning

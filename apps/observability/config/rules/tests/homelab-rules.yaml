@@ -409,6 +409,8 @@ tests:
   - name: backup label lost
     interval: 1m
     input_series:
+      - series: 'kube_namespace_status_phase{namespace="backup",phase="Active"}'
+        values: '1+0x260'
       - series: 'kube_cronjob_labels{namespace="backup",cronjob="nightly",label_homelab_io_backup="true"}'
         values: '1+0x60 _x200'
       - series: 'kube_cronjob_labels{namespace="backup",cronjob="nightly",label_homelab_io_backup=""}'
@@ -422,10 +424,29 @@ tests:
   - name: backup label kept
     interval: 1m
     input_series:
+      - series: 'kube_namespace_status_phase{namespace="backup",phase="Active"}'
+        values: '1+0x260'
       - series: 'kube_cronjob_labels{namespace="backup",cronjob="nightly",label_homelab_io_backup="true"}'
         values: '1+0x260'
     alert_rule_test:
       - eval_time: 100m
+        alertname: HomelabBackupLabelLost
+        exp_alerts: []
+  # the CronJob goes with its namespace: terminating longer than `for`, then its series end
+  - name: backup cronjob gone with its namespace
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_labels{namespace="backup",cronjob="nightly",label_homelab_io_backup="true"}'
+        values: '1+0x60'
+      - series: 'kube_namespace_status_phase{namespace="backup",phase="Active"}'
+        values: '1+0x55 0+0x144'
+      - series: 'kube_namespace_status_phase{namespace="backup",phase="Terminating"}'
+        values: '0+0x55 1+0x144'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: HomelabBackupLabelLost
+        exp_alerts: []
+      - eval_time: 250m
         alertname: HomelabBackupLabelLost
         exp_alerts: []
   # restore checks: last success too old, none since creation, label lost; a failed run is KubeJobFailed.
@@ -519,6 +540,8 @@ tests:
   - name: restore check label lost
     interval: 1m
     input_series:
+      - series: 'kube_namespace_status_phase{namespace="app",phase="Active"}'
+        values: '1+0x260'
       - series: 'kube_cronjob_labels{namespace="app",cronjob="db-restore-check",label_homelab_io_restore_check="true"}'
         values: '1+0x60 _x200'
       - series: 'kube_cronjob_labels{namespace="app",cronjob="db-restore-check",label_homelab_io_restore_check=""}'
@@ -535,6 +558,8 @@ tests:
   - name: restore check cronjob removed
     interval: 1m
     input_series:
+      - series: 'kube_namespace_status_phase{namespace="app",phase="Active"}'
+        values: '1+0x260'
       - series: 'kube_cronjob_labels{namespace="app",cronjob="db-restore-check",label_homelab_io_restore_check="true"}'
         values: '1+0x60'
     alert_rule_test:
@@ -543,9 +568,28 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, namespace: app, cronjob: db-restore-check}
             exp_annotations: {summary: "Restore check CronJob db-restore-check in app lost its label or was removed"}
+  # the CronJob goes with its namespace: terminating longer than `for`, then its series end
+  - name: restore check cronjob gone with its namespace
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_labels{namespace="app",cronjob="db-restore-check",label_homelab_io_restore_check="true"}'
+        values: '1+0x60'
+      - series: 'kube_namespace_status_phase{namespace="app",phase="Active"}'
+        values: '1+0x55 0+0x144'
+      - series: 'kube_namespace_status_phase{namespace="app",phase="Terminating"}'
+        values: '0+0x55 1+0x144'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: HomelabRestoreCheckLabelLost
+        exp_alerts: []
+      - eval_time: 250m
+        alertname: HomelabRestoreCheckLabelLost
+        exp_alerts: []
   - name: restore check label kept
     interval: 1m
     input_series:
+      - series: 'kube_namespace_status_phase{namespace="app",phase="Active"}'
+        values: '1+0x260'
       - series: 'kube_cronjob_labels{namespace="app",cronjob="db-restore-check",label_homelab_io_restore_check="true"}'
         values: '1+0x260'
     alert_rule_test:
