@@ -7,8 +7,11 @@
 # is a path with its own Chart.yaml is rendered by the local-chart step of CI. Value files must be `$ref/path` of
 # a source of this repository (`ref:`), the layout ArgoCD needs to read values from Git next to a chart.
 # Prints `OK render <app> <chart>@<version>` per source, `SKIP render no files`, `FAIL render <app> <reason>`;
-# exit 1 on any FAIL.
+# exit 1 on any FAIL. A chart or index download that fails with a transient error (HTTP 429, 5xx, GitHub's
+# `618 jwt:expired` of an expired release-asset link, a network timeout or reset) is retried with backoff, 4 attempts
+# in all, each retry printed as `RETRY render ...`; any other error fails at once. No cache: CI keeps no state.
 # HELM=<command> runs a local helm instead of the pinned image, YQ=<command> a local yq (tests, local use).
+# RENDER_RETRY_DELAY=<seconds> is the first backoff (default 5, doubled per retry; the self-test uses 0).
 # This repository is $GITHUB_REPOSITORY (owner/name, set on the runner), else the owner/name of the `origin` remote; a values
 # source of any other repository is refused. KUBE_VERSION sets --kube-version (default 1.34.0, the version kubeconform checks).
 set -euo pipefail
@@ -19,13 +22,21 @@ YQ_IMAGE=docker.io/mikefarah/yq:4.54.3@sha256:7834187596ad56fd5a81436114e0b0b9dd
 KUBE_VERSION=${KUBE_VERSION:-1.34.0}
 APPS_DIR=${APPS_DIR:-apps}
 EXACT_VERSION='^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+ATTEMPTS=4
+RETRY_DELAY=${RENDER_RETRY_DELAY:-5}
+# helm's fetch errors: `failed to fetch <url> : <status>` and Go's `Get "<url>": <network error>`
+TRANSIENT='failed to fetch [^ ]+ : (429|5[0-9][0-9]|618)( |$)|Get "https://[^"]+": .*(i/o timeout|connection reset by peer|TLS handshake timeout|unexpected EOF|Client\.Timeout exceeded)'
 
 [[ $# -eq 1 ]] || { echo "FAIL render usage: $0 <out-file>"; exit 2; }
+[[ $RETRY_DELAY =~ ^(0|[1-9][0-9]{0,3})$ ]] || { echo "FAIL render RENDER_RETRY_DELAY is not a number of seconds from 0 to 9999"; exit 2; }
 out=$1
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/render.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 : >"$out"
 
+lasterr() { # last line of a helm error file, without URL query strings (signed download links), at most 200 characters
+  tail -n 1 "$1" | sed -E 's/\?[^" ]*//g' | cut -c1-200
+}
 self_slug() { # owner/name of this repository, lowercase, without .git; empty when unknown
   local u=${GITHUB_REPOSITORY:-}
   [[ -n $u ]] || u=$(git config --get remote.origin.url 2>/dev/null | sed -E 's#^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)##' || true)
@@ -122,11 +133,19 @@ while IFS= read -r job; do
   while IFS= read -r p; do
     [[ -z $p ]] || args+=(--set "$p")
   done < <(jq -r '.params[]' <<<"$job")
-  if helm "${args[@]}" >"$tmp/$n-render.yaml" 2>"$tmp/$n-helm.err"; then
+  rendered=0
+  for ((try = 1; ; try++)); do
+    if helm "${args[@]}" >"$tmp/$n-render.yaml" 2>"$tmp/$n-helm.err"; then rendered=1; break; fi
+    if ((try >= ATTEMPTS)) || ! grep -Eq "$TRANSIENT" "$tmp/$n-helm.err"; then break; fi
+    delay=$((RETRY_DELAY * 2 ** (try - 1)))
+    echo "RETRY render $app $chart@$rev attempt $try of $ATTEMPTS ($(lasterr "$tmp/$n-helm.err")), next in ${delay}s"
+    sleep "$delay"
+  done
+  if [[ $rendered == 1 ]]; then
     { cat "$tmp/$n-render.yaml"; echo "---"; } >>"$out"
     echo "OK   render $app $chart@$rev"
   else
-    echo "FAIL render $app helm template of $chart@$rev failed ($(tail -n 1 "$tmp/$n-helm.err" | cut -c1-200))"
+    echo "FAIL render $app helm template of $chart@$rev failed ($(lasterr "$tmp/$n-helm.err"))"
     fail=1
   fi
 done <"$tmp/jobs.jsonl"

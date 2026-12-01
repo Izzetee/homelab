@@ -13,11 +13,13 @@ fails=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL selftest $1"; fails=$((fails + 1)); }
 
-# stub helm: logs its argv, renders one Deployment whose image is $STUB_IMAGE
+# stub helm: logs its argv, renders one Deployment whose image is $STUB_IMAGE; STUB_FAIL=1 fails every call with
+# "chart not found", STUB_FAIL_TIMES=<n> fails the first n calls (counted by the log lines) with STUB_ERR
 cat >"$t/helm" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$STUB_LOG"
 [[ -z ${STUB_FAIL:-} ]] || { echo "Error: chart not found" >&2; exit 1; }
+if [[ -n ${STUB_FAIL_TIMES:-} ]] && (($(wc -l <"$STUB_LOG") <= STUB_FAIL_TIMES)); then echo "$STUB_ERR" >&2; exit 1; fi
 cat <<YAML
 apiVersion: apps/v1
 kind: Deployment
@@ -79,8 +81,9 @@ fixture() { mkrepo "$t/r"; mkdir -p "$t/r/ci"; cp "$SRC/ci/render-argocd-helm.sh
 runfx() { # run the copy inside the fixture repo
   rc=0
   : >"$t/log"
-  out=$(env HELM="$t/helm" STUB_LOG="$t/log" GITHUB_REPOSITORY=example-owner/homelab "$@" bash "$t/r/ci/render-argocd-helm.sh" "$t/rendered.yaml" 2>&1) || rc=$?
+  out=$(env HELM="$t/helm" STUB_LOG="$t/log" GITHUB_REPOSITORY=example-owner/homelab RENDER_RETRY_DELAY=0 "$@" bash "$t/r/ci/render-argocd-helm.sh" "$t/rendered.yaml" 2>&1) || rc=$?
 }
+calls() { wc -l <"$t/log" | tr -d ' '; }
 
 fixture
 runfx
@@ -190,6 +193,34 @@ rm "$t/r/apps/path.yaml"
 app "$t/r" good 1.2.3
 runfx STUB_FAIL=1
 expect "a failing helm template fails the step" 1 'FAIL render good helm template of demo-chart@1.2.3 failed \(Error: chart not found\)'
+[[ $(calls) == 1 ]] && ok "a non-transient error is not retried" || bad "chart not found ran helm $(calls) times"
+
+# transient download errors are retried with backoff; a persistent one still fails after 4 attempts
+jwt='Error: failed to fetch https://github.com/example-owner/charts/releases/download/demo-chart-1.2.3/demo-chart-1.2.3.tgz : 618 jwt:expired'
+runfx STUB_FAIL_TIMES=1 STUB_ERR="$jwt"
+expect "618 jwt:expired once, then the retry renders" 0 'RETRY render good demo-chart@1.2.3 attempt 1 of 4 .*618 jwt:expired.*OK   render good demo-chart@1.2.3'
+[[ $(calls) == 2 ]] && ok "one retry after one transient failure" || bad "jwt once: helm ran $(calls) times"
+runfx STUB_FAIL_TIMES=1 STUB_ERR='Error: looks like "https://charts.example.test/stable" is not a valid chart repository or cannot be reached: failed to fetch https://charts.example.test/stable/index.yaml : 503 Service Unavailable'
+expect "a 503 on the index is retried and renders" 0 'OK   render good demo-chart@1.2.3'
+runfx STUB_FAIL_TIMES=1 STUB_ERR='Error: Get "https://charts.example.test/stable/index.yaml": net/http: TLS handshake timeout'
+expect "a network timeout is retried and renders" 0 'OK   render good demo-chart@1.2.3'
+runfx STUB_FAIL_TIMES=9 STUB_ERR="$jwt"
+expect "a persistent 618 jwt:expired still fails the step" 1 'FAIL render good helm template of demo-chart@1.2.3 failed \(.*618 jwt:expired\)'
+[[ $(calls) == 4 ]] && ok "a persistent transient error stops after 4 attempts" || bad "persistent jwt: helm ran $(calls) times"
+runfx STUB_FAIL_TIMES=9 STUB_ERR='Error: failed to fetch https://charts.example.test/stable/demo-chart-1.2.3.tgz : 404 Not Found'
+expect "a 404 fails the step" 1 'failed \(.*404 Not Found\)'
+[[ $(calls) == 1 ]] && ok "a 404 is not retried" || bad "404: helm ran $(calls) times"
+# a printed helm error carries no URL query string (a signed download link) in RETRY and FAIL lines
+runfx STUB_FAIL_TIMES=9 STUB_ERR='Error: failed to fetch https://example.test/demo-chart-1.2.3.tgz?sp=r&sig=example-only : 618 jwt:expired'
+expect "a signed link fails after its retries" 1 'RETRY render good .*failed to fetch https://example.test/demo-chart-1.2.3.tgz : 618 jwt:expired.*FAIL render good .*failed to fetch https://example.test/demo-chart-1.2.3.tgz : 618 jwt:expired'
+[[ $out != *sig=* && $out != *'?'* ]] && ok "the query string is stripped from RETRY and FAIL lines" || bad "query string printed: $out"
+for d in x 08 -1 10000 '1 2'; do
+  runfx RENDER_RETRY_DELAY="$d"
+  expect "RENDER_RETRY_DELAY '$d' refused" 1 'RENDER_RETRY_DELAY is not a number of seconds from 0 to 9999'
+  [[ ! -s $t/log ]] || bad "helm ran with RENDER_RETRY_DELAY '$d'"
+done
+runfx RENDER_RETRY_DELAY=9999 STUB_FAIL_TIMES=0
+expect "RENDER_RETRY_DELAY 9999 (the bound) is accepted" 0 'OK   render good demo-chart@1.2.3'
 
 [[ $fails == 0 ]] || { echo "render-argocd-helm-selftest: $fails failure(s)"; exit 1; }
 echo "render-argocd-helm-selftest OK"
