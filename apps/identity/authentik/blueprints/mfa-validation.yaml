@@ -1,0 +1,15 @@
+# Sets the attribute `not_configured_action` of the existing stage `default-authentication-mfa-validation`. Only this attribute is set;
+# the entry is skipped when the stage does not exist, so nothing is created or deleted. Removing this file leaves the attribute as it is;
+# to change it, change the value here.
+version: 1
+metadata:
+  name: homelab-mfa-validation
+entries:
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    state: present
+    conditions:
+      - !Condition [AND, !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]]
+    identifiers:
+      name: default-authentication-mfa-validation
+    attrs:
+      not_configured_action: deny
