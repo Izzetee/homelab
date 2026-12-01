@@ -86,8 +86,7 @@ Most changes are prepared by an **agent team** (planner, implementer, reviewers,
 3. one owner go per change, naming each pull request by number and reviewed head commit
 4. merge only at that head; ArgoCD rolls it out; the change is recorded in a changelog
 
-Routine dependency updates flow through Renovate; low-risk classes merge automatically after their minimum release
-age, everything else goes through the same review path.
+Routine dependency updates flow through Renovate; low-risk classes merge automatically after configured release-age checks, everything else goes through the same review path.
 
 ## Docs
 

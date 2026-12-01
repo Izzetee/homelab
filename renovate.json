@@ -198,12 +198,7 @@
       "minimumReleaseAgeBehaviour": "timestamp-required"
     },
     {
-      "description": "A current value that is not a full SemVer (floating tag, 8-alpine, latest) never merges by itself; this rule comes after every automatic rule and wins",
-      "matchCurrentValue": "!/^v?\\d+\\.\\d+\\.\\d+(-[a-z0-9.]+)?$/",
-      "automerge": false
-    },
-    {
-      "description": "Guardrail files are never merged automatically",
+      "description": "Guardrail files are never merged automatically; the one exception is the CI tool image rule below",
       "matchFileNames": [".github/**", "ci/**", ".gitleaks.toml", "renovate.json"],
       "automerge": false,
       "addLabels": ["needs-user"]
@@ -220,6 +215,29 @@
       "matchDepNames": ["k3s-io/k3s-ansible", "opentofu/opentofu"],
       "automerge": false,
       "addLabels": ["needs-user"]
+    },
+    {
+      "description": "CI tool images of the workflow: their registry gives no release timestamp, so a release counts as old enough (all update types)",
+      "matchDatasources": ["docker"],
+      "matchFileNames": [".github/workflows/ci.yml"],
+      "matchDepNames": ["ghcr.io/zizmorcore/zizmor", "ghcr.io/renovatebot/renovate", "ghcr.io/opentofu/opentofu", "ghcr.io/ansible/community-ansible-dev-tools"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "Automatic merge: the same CI tool images (patch and minor; a major waits for its approval and is merged by hand), after ci-ok, Saturday daytime",
+      "matchDatasources": ["docker"],
+      "matchFileNames": [".github/workflows/ci.yml"],
+      "matchDepNames": ["ghcr.io/zizmorcore/zizmor", "ghcr.io/renovatebot/renovate", "ghcr.io/opentofu/opentofu", "ghcr.io/ansible/community-ansible-dev-tools"],
+      "matchUpdateTypes": ["patch", "minor"],
+      "automerge": true,
+      "schedule": ["* 0-17 * * 6"],
+      "automergeSchedule": ["* 6-17 * * 6"],
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "description": "A current value that is not a full SemVer (floating tag, 8-alpine, latest) never merges by itself; this rule comes after every automatic rule and wins",
+      "matchCurrentValue": "!/^v?\\d+\\.\\d+\\.\\d+(-[a-z0-9.]+)?$/",
+      "automerge": false
     }
   ]
 }
