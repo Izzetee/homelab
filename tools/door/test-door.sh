@@ -892,9 +892,9 @@ assert changed(lambda d: d[0]["spec"]["template"]["spec"].update(volumes=[{"name
 assert changed(lambda d: c0(d).update(command=["sh", "-c", "x"])), "container command"
 check.owner_only = lambda app: S
 for old, new in (([], base), (base, []), (None, base), ([], [])):
-    check.render_app = lambda repo, rev, app, o=old, n=new: o if rev == "base" else n
+    check.render_app = lambda repo, rev, app, shared_rev, o=old, n=new: o if rev == "base" else n
     assert not check.owner_parts_same(".", "base", "tip", "demo"), "an empty or failed render"
-check.render_app = lambda repo, rev, app: base
+check.render_app = lambda repo, rev, app, shared_rev: base
 assert check.owner_parts_same(".", "base", "tip", "demo"), "equal renders"
 print("units ok")
 PYX
@@ -1354,6 +1354,95 @@ out=$(cd "$CL" && entries git push "$t/endpoint.git" hookok 2>&1 </dev/null) || 
 rc=0
 out=$(cd "$CL" && entries git push "$t/endpoint.git" HEAD:main 2>&1 </dev/null) || rc=$?
 [[ $rc != 0 && $out == *'FAIL door no push to main'* ]] && ok "git push to main: refused by the hook" || bad "hook main: rc=$rc $out"
+
+# ---- shared component roots as a rebase merge applies them: one merge base, a refused divergence, no symbolic links in what is unpacked
+oldmain2=$(endpoint_main)
+adv_main() { git -C "$t/endpoint.git" fetch -q "$CL" "+refs/heads/$1:refs/heads/main"; } # the endpoint's main becomes a branch of the clone
+mkbranch sh-bad
+s_es
+commit "Add an external secret to the shared component"
+mkbranch sh-stale
+put apps/tools/demo/c.yaml 'c: 2'
+commit "Change the demo app"
+adv_main sh-bad
+door --dry-run sh-stale
+[[ $rc != 0 && $out == *'FAIL externalsecret apps/tools/demo/kustomization.yaml scope'* && $out != *'PLAN push'* ]] && ok "an app-only branch on an older base renders with the shared roots of main (stale render): FAIL externalsecret ... scope" || bad "stale shared: rc=$rc $out"
+cl checkout -q -B sh-old sh-bad
+put apps/tools/demo/c.yaml 'c: 2'
+commit "Change the demo app on the older base"
+cl checkout -q -B sh-fix sh-bad
+cl revert --no-edit sh-bad >/dev/null
+adv_main sh-fix
+door --dry-run sh-old
+[[ $rc == 0 && $out == *'PLAN push sh-old'* && $out != *FAIL* ]] && ok "an app-only branch whose older base had a bad shared component renders with the fixed shared roots of main: PLAN push" || bad "fixed shared: rc=$rc $out"
+git -C "$t/endpoint.git" update-ref refs/heads/main "$oldmain2"
+mkbranch sh-main2
+put apps/_restore-check/pg/cm.yaml 'apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shared3'
+commit "Change a shared component on main"
+mkbranch sh-div
+put apps/_backup-hook/single/kustomization.yml 'apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component'
+commit "Add another shared component"
+adv_main sh-main2
+door --dry-run sh-div
+[[ $rc != 0 && $out == *'FAIL shared diverged'* && $out != *'PLAN push'* ]] && ok "main and the branch changed different shared components since the merge base: FAIL shared diverged" || bad "diverged: rc=$rc $out"
+door --check-tree sh-div
+[[ $rc == 0 && $out == *"OK door tree $(cl rev-parse sh-div | cut -c1-7)"* && $out != *FAIL* ]] && ok "--check-tree keeps the tree as it is: no merge base, no divergence check" || bad "whole tree diverged: rc=$rc $out"
+cl checkout -q -B sh-div-rb sh-div
+cl rebase -q sh-main2
+door --dry-run sh-div-rb
+[[ $rc == 0 && $out == *'PLAN push sh-div-rb'* && $out != *FAIL* ]] && ok "the same branch rebased onto main: no divergence, shared change judged in every app" || bad "rebased: rc=$rc $out"
+git -C "$t/endpoint.git" update-ref refs/heads/main "$oldmain2"
+cl checkout -q --orphan sh-unrel
+cl commit -q -m "Unrelated root"
+door --dry-run sh-unrel
+[[ $rc != 0 && $out == *'FAIL shared merge-base'* && $out != *'PLAN push'* ]] && ok "a branch without a merge base with main: FAIL shared merge-base" || bad "no merge base: rc=$rc $out"
+mkbranch sh-link
+ln -s configmap.yaml "$CL/apps/tools/demo/link.yaml"
+commit "Add a link"
+door --dry-run sh-link
+[[ $rc != 0 && $out == *'FAIL apps apps/tools/demo/link.yaml symlink'* && $out != *'PLAN push'* ]] && ok "a symbolic link in an app directory of the tip: FAIL apps ... symlink" || bad "symlink app: rc=$rc $out"
+# render_app itself: a link in the app directory of REV or in a shared root of SHARED_REV stops it before anything is archived
+sl=$t/sl
+git init -q -b main "$sl"
+mkdir -p "$sl/apps/tools/demo" "$sl/apps/_restore-check/pg"
+printf 'x\n' >"$sl/apps/tools/demo/a.yaml"
+printf 'x\n' >"$sl/apps/_restore-check/pg/a.yaml"
+git -C "$sl" add -A
+git -C "$sl" commit -q -m clean
+ln -s a.yaml "$sl/apps/_restore-check/pg/link"
+git -C "$sl" add -A
+git -C "$sl" commit -q -m "shared link"
+git -C "$sl" checkout -q -b app-link HEAD~1
+ln -s a.yaml "$sl/apps/tools/demo/link"
+git -C "$sl" add -A
+git -C "$sl" commit -q -m "app link"
+rc=0
+out=$(python3 - "$ROOT/tools/door" "$sl" 2>&1 <<'PYX'
+import subprocess, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import check
+repo = sys.argv[2]
+rev = lambda r: subprocess.run(["git", "-C", repo, "rev-parse", r], capture_output=True, text=True, check=True).stdout.strip()
+clean, shared_link, app_link = rev("main~1"), rev("main"), rev("app-link")
+calls = []
+real = subprocess.run
+def spy(cmd, *a, **k):
+    if "archive" in cmd:
+        calls.append(cmd)
+    return real(cmd, *a, **k)
+check.subprocess.run = spy
+assert check.render_app(repo, clean, "demo", shared_link) is None, "a link in the shared root of SHARED_REV"
+assert check.render_app(repo, app_link, "demo", clean) is None, "a link in the app directory of REV"
+assert not calls, "an archive call after a link"
+print("units ok", check.fails)
+PYX
+) || rc=$?
+[[ $rc == 0 && $out == *'FAIL apps apps/_restore-check/pg/link symlink'* && $out == *'FAIL apps apps/tools/demo/link symlink'* && $out == *'units ok 2'* ]] && ok "render_app: a link in the app directory of the revision or in a shared root of the shared revision: FAIL apps ... symlink, nothing archived" || bad "render_app symlink units: rc=$rc $out"
 
 # ---- value-free: canaries in no output, no stub argument list, no file
 cl checkout -q -B canary refs/remotes/origin/main
