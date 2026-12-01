@@ -258,6 +258,16 @@ def inside(d, ref):
     return norm == d or norm.startswith(d + "/")
 
 
+SHARED = ("apps/_restore-check", "apps/_backup-hook")  # shared component roots: outside the merge allowlist, changed only by an owner merge
+SHARED_REF = re.compile(r"(\.\./)+_(restore-check|backup-hook)/[a-z0-9][a-z0-9-]*")
+SHARED_DIR = re.compile(r"apps/_(restore-check|backup-hook)/[a-z0-9][a-z0-9-]*")
+
+
+def shared(d, ref):
+    """A components entry written as a plain relative path to one shared component directory (apps/_restore-check/<x>, apps/_backup-hook/<x>)."""
+    return isinstance(ref, str) and bool(SHARED_REF.fullmatch(ref)) and bool(SHARED_DIR.fullmatch(posixpath.normpath(posixpath.join(d, ref))))
+
+
 def check_kustomization(path, doc, app, dest=None):
     d = posixpath.dirname(path)
     refs = []
@@ -266,7 +276,7 @@ def check_kustomization(path, doc, app, dest=None):
     for k in KUST_LIST_KEYS:
         v = doc.get(k)
         if isinstance(v, list):
-            refs += [x for x in v if isinstance(x, str) or k == "patchesStrategicMerge"]
+            refs += [x for x in v if (isinstance(x, str) and not (k == "components" and shared(d, x))) or k == "patchesStrategicMerge"]
     for p in doc.get("patches") or []:
         if isinstance(p, dict) and "path" in p:
             refs.append(p["path"])
@@ -290,7 +300,9 @@ def check_kustomization(path, doc, app, dest=None):
 def render_app(repo, tip, app):
     """The documents `kustomize build` produces for apps/tools/<app> at TIP (inline patches and replacements included); None when it cannot be built."""
     with tempfile.TemporaryDirectory(prefix="door-render.") as d:
-        arch = subprocess.run(["git", "-C", repo, "archive", tip, "--", f"apps/tools/{app}"], capture_output=True, check=False)
+        # shortcut: the shared roots of TIP, not main's after a rebase merge (owner-merged only); upgrade: render the merge result
+        extra = [p for p in SHARED if git(repo, "ls-tree", "--name-only", tip, p, check=False).strip()]
+        arch = subprocess.run(["git", "-C", repo, "archive", tip, "--", f"apps/tools/{app}", *extra], capture_output=True, check=False)
         if arch.returncode != 0 or subprocess.run(["tar", "-x", "-C", d], input=arch.stdout, capture_output=True, check=False).returncode != 0:
             return None
         cmd = shlex.split(os.environ.get("DOOR_KUSTOMIZE", "")) or ["kustomize"]
@@ -346,6 +358,8 @@ def check_tree_apps(repo, base, tip, whole):
     ns_cache = {}
     touched = {app_of(n) for n in files if app_of(n)}
     kust_dirs = {posixpath.dirname(n) for n in tip_files if posixpath.basename(n) in KUST_NAMES}
+    if not whole and git(repo, "diff", "--name-only", base, tip, "--", *SHARED).strip():
+        touched = {d.split("/")[2] for d in kust_dirs if d.count("/") == 2}  # a shared component change (deletion included) is judged in every app
 
     def dest_of(app):
         if app not in ns_cache:
