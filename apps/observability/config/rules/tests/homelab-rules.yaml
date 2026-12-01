@@ -33,12 +33,16 @@ tests:
       - eval_time: 20m
         alertname: HomelabNodeDiskAbove80
         exp_alerts: []
-  # node disk reads above 500 MB/s for 10 minutes
-  - name: node disk read storm
+  # node disk reads per device class: an SD card above 20 MB/s for 10 minutes (the whole card only, not its partitions), a
+  # fast disk of a cluster node above 500 MB/s for 30 minutes, a disk of a host outside the cluster (no namespace label)
+  # above 500 MB/s for 2 hours
+  - name: sd card read storm
     interval: 1m
     input_series:
-      - series: 'node_disk_read_bytes_total{instance="n1",device="nvme0n1"}'
-        values: '0+60000000000x40'
+      - series: 'node_disk_read_bytes_total{instance="pi",device="mmcblk0",namespace="node-exporter"}'
+        values: '0+1800000000x40'
+      - series: 'node_disk_read_bytes_total{instance="pi",device="mmcblk0p2",namespace="node-exporter"}'
+        values: '0+1800000000x40'
     alert_rule_test:
       - eval_time: 5m
         alertname: HomelabNodeDiskReadHigh
@@ -46,17 +50,55 @@ tests:
       - eval_time: 30m
         alertname: HomelabNodeDiskReadHigh
         exp_alerts:
-          - exp_labels: {severity: warning, instance: n1, device: nvme0n1}
-            exp_annotations: {summary: "Disk nvme0n1 of n1 reads more than 500 MB/s for 10 minutes"}
-  - name: node disk reads normal
+          - exp_labels: {severity: warning, disk_class: sd, instance: pi, device: mmcblk0}
+            exp_annotations: {summary: "SD card mmcblk0 of pi reads more than 20 MB/s for 10 minutes"}
+  - name: sd card reads normal
     interval: 1m
     input_series:
-      - series: 'node_disk_read_bytes_total{instance="n1",device="nvme0n1"}'
-        values: '0+6000000000x40'
+      - series: 'node_disk_read_bytes_total{instance="pi",device="mmcblk0",namespace="node-exporter"}'
+        values: '0+300000000x40'
     alert_rule_test:
       - eval_time: 30m
         alertname: HomelabNodeDiskReadHigh
         exp_alerts: []
+  - name: fast disk sustained read storm
+    interval: 1m
+    input_series:
+      - series: 'node_disk_read_bytes_total{instance="n1",device="sda",namespace="node-exporter"}'
+        values: '0+60000000000x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HomelabNodeDiskReadHigh
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: HomelabNodeDiskReadHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, disk_class: fast, instance: n1, device: sda}
+            exp_annotations: {summary: "Disk sda of n1 reads more than 500 MB/s for 30 minutes"}
+  # 1 GB/s for 20 minutes, then idle: a burst of queries or compaction
+  - name: fast disk read burst
+    interval: 1m
+    input_series:
+      - series: 'node_disk_read_bytes_total{instance="n1",device="nvme0n1",namespace="node-exporter"}'
+        values: '0+60000000000x20 1200000000000+0x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: HomelabNodeDiskReadHigh
+        exp_alerts: []
+  - name: host outside the cluster
+    interval: 1m
+    input_series:
+      - series: 'node_disk_read_bytes_total{instance="h1",device="nvme0n1"}'
+        values: '0+60000000000x180'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: HomelabNodeDiskReadHigh
+        exp_alerts: []
+      - eval_time: 150m
+        alertname: HomelabNodeDiskReadHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, disk_class: host, instance: h1, device: nvme0n1}
+            exp_annotations: {summary: "Disk nvme0n1 of host h1 reads more than 500 MB/s for 2 hours"}
   # volume above 80 %
   - name: volume full
     interval: 1m
