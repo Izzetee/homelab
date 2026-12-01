@@ -730,3 +730,67 @@ tests:
       - eval_time: 191m
         alertname: HomelabK3sServerRestarted
         exp_alerts: []
+  # bastion pull: the exit code stays non-zero for 7 hours, a short-lived failure, no success for 13 hours (timestamps
+  # relative to the test start), a recent success, and no pull series at all
+  - name: bastion pull keeps failing
+    interval: 1m
+    input_series:
+      - series: 'homelab_bastion_pull_last_exit_code{instance="i",job="node-exporter",profile="a"}'
+        values: '1+0x450'
+      - series: 'homelab_bastion_pull_last_success_timestamp_seconds{instance="i",job="node-exporter",profile="a"}'
+        values: '0+0x450'
+    alert_rule_test:
+      - eval_time: 6h50m
+        alertname: HomelabBastionPullFailed
+        exp_alerts: []
+      - eval_time: 7h10m
+        alertname: HomelabBastionPullFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: i, job: node-exporter, profile: a}
+            exp_annotations: {summary: "Bastion pull a exits non-zero for more than 7 hours"}
+  - name: bastion pull fails for a short time
+    interval: 1m
+    input_series:
+      - series: 'homelab_bastion_pull_last_exit_code{instance="i",job="node-exporter",profile="a"}'
+        values: '1+0x239 0+0x240'
+      - series: 'homelab_bastion_pull_last_success_timestamp_seconds{instance="i",job="node-exporter",profile="a"}'
+        values: '0+0x239 14400+0x240'
+    alert_rule_test:
+      - eval_time: 7h10m
+        alertname: HomelabBastionPullFailed
+        exp_alerts: []
+  - name: bastion pull without success for 13 hours
+    interval: 1m
+    input_series:
+      # the last success turns 13 hours old at 10m
+      - series: 'homelab_bastion_pull_last_success_timestamp_seconds{instance="i",job="node-exporter",profile="a"}'
+        values: '-46200+0x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HomelabBastionPullStale
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: HomelabBastionPullStale
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: i, job: node-exporter, profile: a}
+            exp_annotations: {summary: "Bastion pull a has no success for more than 13 hours"}
+  - name: bastion pull succeeded recently
+    interval: 1m
+    input_series:
+      - series: 'homelab_bastion_pull_last_success_timestamp_seconds{instance="i",job="node-exporter",profile="a"}'
+        values: '-3600+0x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HomelabBastionPullStale
+        exp_alerts: []
+  - name: bastion pull reports nothing
+    interval: 1m
+    input_series:
+      - series: 'up{job="unrelated"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HomelabBastionPullStale
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "Bastion pull (none reported) has no success for more than 13 hours"}

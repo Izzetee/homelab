@@ -205,3 +205,22 @@ spec:
             severity: warning
           annotations:
             summary: "The K3s server process started less than one hour ago (planned restarts fire too)"
+        # Pull metrics that the bastion writes for the host exporter's textfile collector, per profile: the exit code of the last
+        # run and the time of the last success. Failed waits so that a short-lived failure stays quiet. Stale also covers a pull
+        # that stopped running, and fires when no pull series is reported at all.
+        - alert: HomelabBastionPullFailed
+          expr: homelab_bastion_pull_last_exit_code != 0
+          for: 7h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Bastion pull {{ $labels.profile }} exits non-zero for more than 7 hours"
+        - alert: HomelabBastionPullStale
+          expr: |
+            time() - homelab_bastion_pull_last_success_timestamp_seconds > 13 * 3600
+              or absent(homelab_bastion_pull_last_success_timestamp_seconds)
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'Bastion pull {{ or $labels.profile "(none reported)" }} has no success for more than 13 hours'
