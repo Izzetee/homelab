@@ -162,11 +162,16 @@ spec:
       kind: PushSecret
 ---
 # Nothing may use the default project: no source, no destination.
+# Every permission field is declared (server-side apply leaves an undeclared field with its previous manager), and the
+# project is kept during prune and application deletion.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: default
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   sourceRepos: []
   destinations: []
+  clusterResourceWhitelist: []
