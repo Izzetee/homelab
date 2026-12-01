@@ -884,6 +884,11 @@ assert changed(to_init), "a listed env moved into an init container of the same 
 assert changed(lambda d: d.append({"kind": "ReferenceGrant", "metadata": {"name": "g"}})), "a new kind"
 assert not changed(lambda d: d.append({"kind": "ConfigMap", "metadata": {"name": "c2"}})), "another document of a present unlisted kind"
 assert changed(lambda d: c0(d).update(args=["--flag"])), "container args"
+for nm in ("penpot_flags", "penpot.flags", "Penpot_Flags", "penpot_oidc_roles"):
+    assert changed(lambda d, nm=nm: c0(d)["env"].append({"name": nm, "value": "y"})), "a folded env name " + nm
+assert changed(lambda d: c0(d).update(workingDir="/proc/self", volumeMounts=[{"name": "v", "mountPath": "/x", "subPath": "environ"}])), "workingDir and a subPath mount"
+assert changed(lambda d: c0(d).update(volumeMounts=[{"name": "v", "mountPath": "/x"}])), "a volume mount"
+assert changed(lambda d: d[0]["spec"]["template"]["spec"].update(volumes=[{"name": "v", "emptyDir": {}}])), "pod volumes"
 assert changed(lambda d: c0(d).update(command=["sh", "-c", "x"])), "container command"
 check.owner_only = lambda app: S
 for old, new in (([], base), (base, []), (None, base), ([], [])):
@@ -894,7 +899,7 @@ assert check.owner_parts_same(".", "base", "tip", "demo"), "equal renders"
 print("units ok")
 PYX
 ) || rc=$?
-[[ $rc == 0 && $out == 'units ok' ]] && ok "owner_parts: kind set, listed kinds, env names and globs, container list role, envFrom, command, args, pod labels and nested CronJob containers count; unlisted env, kinds and images do not; an empty or failed render refuses" || bad "owner_parts units: rc=$rc $out"
+[[ $rc == 0 && $out == 'units ok' ]] && ok "owner_parts: kind set, listed kinds, env names and globs, container list role, folded env names, envFrom, command, args, working directory, volume mounts, pod volumes, pod labels and nested CronJob containers count; unlisted env, kinds and images do not; an empty or failed render refuses" || bad "owner_parts units: rc=$rc $out"
 GOOO=2026-11-24T10:06Z
 reset_stubs
 add_pr 60 m-oo-route
