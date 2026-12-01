@@ -13,6 +13,6 @@ One line each: what was decided and why.
 - **Storage**: CloudNativePG on node-local storage with dumps, bulk data on NFS, SQLite apps with file backups; no database files on NFS. Why: databases need local latency and a restore path that does not depend on the NAS.
 - **Observability stack**: Prometheus, Loki, Tempo, Alloy, a stateless Grafana. Why: dashboards and alerts are code, nothing to restore.
 - **Raspberry Pis are agents** with a node-class label and taint; images are multi-arch or pinned to one architecture. Why: mixed architecture must be explicit.
-- **Renovate** for images, charts, collections and providers, no automerge of guardrail files, collections or providers. Why: reviewable updates without a self-hosted updater.
+- **Renovate** for images, charts, collections and providers, no automerge of guardrail files (except patch and minor updates of the CI tool images in the workflow, whose registry gives no release time), collections or providers. Why: reviewable updates without a self-hosted updater.
 - **Garage as the S3 store**: one node, keys created in the secret store first. Why: small footprint, native metrics, keys importable from the store.
 - **Publishing through one door** that checks every push and merges only inside one application directory; the owner merges everything else, except a pull request his go names as `#<n> @ <40-hex reviewed head>`: that one is merged bound to exactly that head. Why: an agent's mistake or an injected instruction must not reach the platform.

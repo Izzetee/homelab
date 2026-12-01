@@ -21,7 +21,7 @@ description: Update an image version, from a Renovate pull request or by hand, k
 ## Renovate merges and reverts
 
 - **Automatic classes.** Renovate merges a pull request itself only when a `packageRules` entry of `renovate.json` with `automerge: true` matches it:
-  Saturday daytime, after `ci-ok` and a release age of three days with a release timestamp. Read the rules before assuming a pull request is not
+  Saturday daytime, after `ci-ok` and a release age of three days with a release timestamp (the four CI tool images named by the timestamp-optional rule: their registry gives none, so no age). Read the rules before assuming a pull request is not
   merged for you: `jq '.packageRules[] | select(.automerge == true) | .description' renovate.json`. A floating tag or a tag without full SemVer never
   merges by itself.
 - **Batch and revert.** Pull requests the owner approved in one list, each with its reviewed head, and a revert the owner asked for, are merged

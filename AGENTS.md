@@ -59,7 +59,7 @@ Nothing here pushes into the cluster.
   `${{ github.event.* }}` inside `run:` (pass values through `env:`). Changes to `.github/`, `ci/`, `.gitleaks.toml`, `renovate.json` and
   `CODEOWNERS` are guardrail changes and need the owner's approval.
 - Renovate opens the dependency pull requests. What it may merge itself is only what a `packageRules` entry with `automerge: true` in
-  `renovate.json` names (after `ci-ok`, in its window); it never merges guardrail files, Ansible collections or OpenTofu providers automatically.
+  `renovate.json` names (after `ci-ok`, in its window); it never merges guardrail files, Ansible collections or OpenTofu providers automatically, except the patch and minor updates of the CI tool images its rule names in the workflow.
   A new installation uses the newest stable release unless the owner names a version (skill `onboard-app`, `ci/check-newest.sh`).
 - One directory per application under `apps/tools/` (or `apps/platform/`, `apps/identity/`, `apps/observability/` for the platform); keep manifests
   small, validated by `kustomize build | kubeconform -strict`.
