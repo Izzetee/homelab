@@ -15,6 +15,7 @@ configMapGenerator:
       - blueprints/dependency-track.yaml
       - blueprints/grafana.yaml
       - blueprints/hubble-ui.yaml
+      - blueprints/mfa-validation.yaml
       - blueprints/openbao.yaml
       - blueprints/openbao-ui.yaml
       - blueprints/outline.yaml
