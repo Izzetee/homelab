@@ -34,8 +34,9 @@ export GIT_CONFIG_GLOBAL=/dev/null
 cd "$t/src"
 git init -q -b main .
 mkdir -p tools/door apps/_argocd apps/tools/demo apps/platform/argocd networking apps/platform/secret-store apps/platform/openbao/config
-cp "$ROOT/tools/door/launcher" "$ROOT/tools/door/door.sh" "$ROOT/tools/door/check.py" "$ROOT/tools/door/exceptions.txt" tools/door/
+cp "$ROOT/tools/door/launcher" "$ROOT/tools/door/door.sh" "$ROOT/tools/door/check.py" "$ROOT/tools/door/exceptions.txt" "$ROOT/tools/door/owner-only.txt" tools/door/
 printf 'apps/tools/demo/exc.yaml other/exc-key\n' >>tools/door/exceptions.txt # a test-only line next to the real ones
+printf 'demo kind:HTTPRoute\ndemo env:DEMO_FLAG*\n' >>tools/door/owner-only.txt # test-only rules next to the real ones
 cp "$ROOT/.gitleaks.toml" .gitleaks.toml
 printf '# rules\n' >AGENTS.md
 cat >apps/_argocd/demo.yaml <<'YAML'
@@ -430,10 +431,11 @@ resources:
   - route.yaml
 components:
   - ../../_restore-check/pg
-labels:
-  - pairs:
-      app: demo'
-commit "Label an app that uses a shared component"
+configMapGenerator:
+  - name: extra
+    literals:
+      - mode=two'
+commit "Generate a ConfigMap in an app that uses a shared component"
 door --dry-run kust-shared
 [[ $rc == 0 && $out == *'PLAN push kust-shared'* && $out != *FAIL* ]] && ok "kust-shared: a components entry naming apps/_restore-check/<x> is accepted and rendered" || bad "kust-shared: rc=$rc $out"
 door --check-tree kust-shared
@@ -775,6 +777,129 @@ metadata:
   name: shared2'
 commit "Change a shared component"
 owner_case "a change of apps/_restore-check" m-shared 50
+# owner-only parts (tools/door/owner-only.txt): inside an allowed directory a change of a listed part is still an owner merge
+mkbranch m-oo-route
+sed 's/port: 80/port: 81/' "$CL/apps/tools/demo/route.yaml" >"$CL/apps/tools/demo/route.yaml.new" && mv "$CL/apps/tools/demo/route.yaml.new" "$CL/apps/tools/demo/route.yaml"
+commit "Change the route's backend port"
+owner_case "a listed kind (HTTPRoute) changed inside the app" m-oo-route 60
+mkbranch m-oo-deploy
+put apps/tools/demo/deploy.yaml 'apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: demo
+spec:
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: x'
+put apps/tools/demo/kustomization.yaml 'apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - configmap.yaml
+  - externalsecret.yaml
+  - route.yaml
+  - deploy.yaml
+components:
+  - ../../_restore-check/pg'
+commit "Add a workload"
+owner_case "a new workload (pod labels) in an app with rules" m-oo-deploy 61
+mkbranch m-oo-labels
+put apps/tools/demo/kustomization.yaml 'apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - configmap.yaml
+  - externalsecret.yaml
+  - route.yaml
+components:
+  - ../../_restore-check/pg
+labels:
+  - pairs:
+      app: demo'
+commit "Label every document"
+owner_case "a label on every document reaches the listed route" m-oo-labels 62
+mkbranch m-oo-patch
+put apps/tools/demo/kustomization.yaml 'apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - configmap.yaml
+  - externalsecret.yaml
+  - route.yaml
+components:
+  - ../../_restore-check/pg
+patches:
+  - target:
+      kind: HTTPRoute
+      name: demo
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/backendRefs/0/port
+        value: 82'
+commit "Patch the route inline"
+owner_case "a listed kind changed only by an inline kustomize patch" m-oo-patch 63
+rc=0
+out=$(python3 - "$ROOT/tools/door" 2>&1 <<'PYX'
+
+import copy, sys
+sys.dont_write_bytecode = True  # nothing is left in the tree
+sys.path.insert(0, sys.argv[1])
+import check
+from check import owner_parts
+S = {"kind:*Route", "kind:*NetworkPolicy", "env:PENPOT_FLAGS", "env:PENPOT_OIDC_*"}
+c = {"name": "be", "env": [{"name": "PENPOT_FLAGS", "value": "a"}, {"name": "PENPOT_OIDC_ROLES", "value": "g"}, {"name": "JAVA_OPTS", "value": "x"}]}
+dep = {"kind": "Deployment", "metadata": {"name": "be"}, "spec": {"template": {"metadata": {"labels": {"n": "be"}}, "spec": {"initContainers": [{"name": "be"}], "containers": [c]}}}}
+cj = {"kind": "CronJob", "metadata": {"name": "d"}, "spec": {"jobTemplate": {"spec": {"template": {"spec": {"containers": [{"name": "d", "env": [{"name": "PENPOT_FLAGS", "value": "a"}]}]}}}}}}
+cnp = {"kind": "CiliumNetworkPolicy", "metadata": {"name": "p"}, "spec": {"endpointSelector": {}}}
+cm = {"kind": "ConfigMap", "metadata": {"name": "c"}, "data": {"a": "1"}}
+base = [dep, cj, cnp, cm]
+p0 = owner_parts(base, S)
+def changed(f):
+    docs = copy.deepcopy(base)
+    f(docs)
+    return owner_parts(docs, S) != p0
+c0 = lambda d: d[0]["spec"]["template"]["spec"]["containers"][0]
+assert not changed(lambda d: c0(d)["env"][2].update(value="y")), "an unlisted env name"
+assert not changed(lambda d: d[3]["data"].update(a="2")), "an unlisted kind"
+assert not changed(lambda d: c0(d).update(image="new")), "an image"
+assert changed(lambda d: c0(d)["env"][0].update(value="b")), "a listed env value"
+assert changed(lambda d: c0(d)["env"][1].update(value="h")), "a glob env name"
+assert changed(lambda d: c0(d)["env"].pop(0)), "a listed env removed"
+assert changed(lambda d: c0(d).update(envFrom=[{"configMapRef": {"name": "c"}}])), "an envFrom"
+assert changed(lambda d: d[0]["spec"]["template"]["metadata"]["labels"].update(n="fe")), "pod template labels"
+assert changed(lambda d: d[1]["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["env"][0].update(value="b")), "a CronJob env"
+assert changed(lambda d: d[2]["metadata"].update(annotations={"x": "y"})), "a listed kind's metadata"
+assert changed(lambda d: d.pop(2)), "a listed kind removed"
+assert changed(lambda d: d.append({"kind": "HTTPRoute", "metadata": {"name": "r"}})), "a listed kind added"
+def to_init(d):  # the listed env leaves the app container for the init container of the same name
+    spec = d[0]["spec"]["template"]["spec"]
+    spec["initContainers"][0]["env"] = [spec["containers"][0]["env"].pop(0)]
+assert changed(to_init), "a listed env moved into an init container of the same name"
+assert changed(lambda d: d.append({"kind": "ReferenceGrant", "metadata": {"name": "g"}})), "a new kind"
+assert not changed(lambda d: d.append({"kind": "ConfigMap", "metadata": {"name": "c2"}})), "another document of a present unlisted kind"
+assert changed(lambda d: c0(d).update(args=["--flag"])), "container args"
+assert changed(lambda d: c0(d).update(command=["sh", "-c", "x"])), "container command"
+check.owner_only = lambda app: S
+for old, new in (([], base), (base, []), (None, base), ([], [])):
+    check.render_app = lambda repo, rev, app, o=old, n=new: o if rev == "base" else n
+    assert not check.owner_parts_same(".", "base", "tip", "demo"), "an empty or failed render"
+check.render_app = lambda repo, rev, app: base
+assert check.owner_parts_same(".", "base", "tip", "demo"), "equal renders"
+print("units ok")
+PYX
+) || rc=$?
+[[ $rc == 0 && $out == 'units ok' ]] && ok "owner_parts: kind set, listed kinds, env names and globs, container list role, envFrom, command, args, pod labels and nested CronJob containers count; unlisted env, kinds and images do not; an empty or failed render refuses" || bad "owner_parts units: rc=$rc $out"
+GOOO=2026-11-24T10:06Z
+reset_stubs
+add_pr 60 m-oo-route
+dm 60 m-oo-route --user-go "$GOOO #60 @ $(cl rev-parse m-oo-route)"
+[[ $rc == 0 && $out == *'OK merge 60'* ]] && ok "a listed part under a GO record naming the PR: merged" || bad "owner-only go: rc=$rc $out"
+# the real list: penpot's routes, entry kinds, Services, network policies, flags and OIDC settings, nothing else
+real=$(grep -vE '^[[:space:]]*(#|$)' "$ROOT/tools/door/owner-only.txt")
+[[ $real == $'penpot kind:*Route\npenpot kind:Ingress\npenpot kind:Gateway\npenpot kind:Service\npenpot kind:*NetworkPolicy\npenpot env:PENPOT_FLAGS\npenpot env:PENPOT_OIDC_*' ]] && ok "the real owner-only list: exactly penpot's seven rules" || bad "real owner-only list: $real"
 mkbranch m-secret
 c_otherapp
 commit "A cross-app secret inside the allowed directory"

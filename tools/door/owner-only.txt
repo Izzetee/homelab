@@ -1,0 +1,11 @@
+# Parts of an application that only an owner merge changes: one line per rule, `<app> kind:<kind glob>` or `<app> env:<variable glob>`.
+# The door renders the app at main and at the pull request head; a difference in a listed part refuses the team merge (`FAIL merge <n> owner`).
+# An env rule also covers every envFrom. With any rule the set of kinds, the command and args of every container and the labels of every pod
+# and pod template count as well. The file is part of the door code of the fixed endpoint's main.
+penpot kind:*Route
+penpot kind:Ingress
+penpot kind:Gateway
+penpot kind:Service
+penpot kind:*NetworkPolicy
+penpot env:PENPOT_FLAGS
+penpot env:PENPOT_OIDC_*

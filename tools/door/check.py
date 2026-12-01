@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks of the publishing door (door.sh).
 
-  check.py commits REPO RANGE_REV... [--all-mode] [--renovate PR_COMMITS.json] [--renovate-merged PROVEN.json] | bot-shas REPO REV... | tree REPO BASE TIP [--all] | text FILE... | ref NAME | merge-paths REPO BASE N | gitleaks REPORT.json
+  check.py commits REPO RANGE_REV... [--all-mode] [--renovate PR_COMMITS.json] [--renovate-merged PROVEN.json] | bot-shas REPO REV... | tree REPO BASE TIP [--all] | text FILE... | ref NAME | merge-paths REPO BASE N TIP | gitleaks REPORT.json
 """
 import fnmatch
 import json
@@ -595,7 +595,66 @@ def check_routes(repo, tip):
 
 
 # ---- merge allowlist -------------------------------------------------------------------------------------------------------------------
-def merge_allowed(repo, base, n, paths):
+def owner_only(app):
+    """Selectors of tools/door/owner-only.txt for app (`<app> kind:<glob>` or `<app> env:<glob>`); a missing file or a malformed line is an error."""
+    sels = set()
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "owner-only.txt"), encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            if len(parts) != 2 or not APP_RE.match(parts[0]) or not re.fullmatch(r"(kind|env):[A-Za-z0-9_*]+", parts[1]):
+                raise RuntimeError("owner-only")
+            if parts[0] == app:
+                sels.add(parts[1])
+    return sels
+
+
+def owner_parts(docs, sels):
+    """The listed parts of rendered documents: the set of kinds, every document of a listed kind, every env entry of a listed name, with an env
+    rule every envFrom, the command and args of every container, and the labels of every pod and pod template (labels decide which Service and
+    which policy reaches a pod). A container is keyed by its list (containers, initContainers, ephemeralContainers) and its name."""
+    kinds = [s[5:] for s in sels if s.startswith("kind:")]
+    envs = [s[4:] for s in sels if s.startswith("env:")]
+    out = [json.dumps(["kinds", sorted({str(d.get("kind")) for d in docs})])]
+
+    def walk(node, where):
+        if isinstance(node, dict):
+            if isinstance(node.get("spec"), dict) and isinstance(node["spec"].get("containers"), list):
+                out.append(json.dumps([where, "labels", (node.get("metadata") or {}).get("labels")], sort_keys=True))
+            for k, v in node.items():
+                if k in ("containers", "initContainers", "ephemeralContainers") and isinstance(v, list):
+                    for c in (x for x in v if isinstance(x, dict)):
+                        key = [where, k, c.get("name")]
+                        out.append(json.dumps([*key, "run", c.get("command"), c.get("args")], sort_keys=True))
+                        out.extend(json.dumps([*key, e], sort_keys=True) for e in c.get("env") or []
+                                   if isinstance(e, dict) and any(fnmatch.fnmatchcase(str(e.get("name", "")), p) for p in envs))
+                        if envs and c.get("envFrom"):
+                            out.append(json.dumps([*key, c["envFrom"]], sort_keys=True))
+                walk(v, where)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, where)
+
+    for d in docs:
+        md = d.get("metadata") or {}
+        if any(fnmatch.fnmatchcase(str(d.get("kind", "")), p) for p in kinds):
+            out.append(json.dumps(d, sort_keys=True))
+        walk(d, f"{d.get('kind')}/{md.get('namespace')}/{md.get('name')}")
+    return sorted(out)
+
+
+def owner_parts_same(repo, base, tip, app):
+    """The listed parts of the app render the same at main and at the head; a render that fails or is empty counts as a difference."""
+    sels = owner_only(app)
+    if not sels:
+        return True
+    old, new = render_app(repo, base, app), render_app(repo, tip, app)
+    return bool(old) and bool(new) and owner_parts(old, sels) == owner_parts(new, sels)
+
+
+def merge_allowed(repo, base, n, paths, tip):
     apps = set()
     for p in paths:
         m = re.match(r"^apps/tools/([a-z0-9][a-z0-9-]*)/[^/].*$", p)
@@ -620,7 +679,7 @@ def merge_allowed(repo, base, n, paths):
         spec = d.get("spec") or {}
         srcs = ([spec["source"]] if spec.get("source") else []) + (spec.get("sources") or [])
         if spec.get("project") in ("apps", "apps-store") and any((s.get("path") or "").rstrip("/") == f"apps/tools/{app}" for s in srcs):
-            return True
+            return owner_parts_same(repo, base, tip, app)
     return False
 
 
@@ -674,9 +733,9 @@ def main(argv):
         elif cmd == "ref" and len(rest) == 1:
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", rest[0]) or ".." in rest[0] or rest[0].endswith((".lock", "/", ".")):
                 fail("ref name")
-        elif cmd == "merge-paths" and len(rest) == 3:
+        elif cmd == "merge-paths" and len(rest) == 4:
             paths = [ln.strip() for ln in sys.stdin.read().split("\n") if ln.strip()]
-            if paths and merge_allowed(rest[0], rest[1], rest[2], paths):
+            if paths and merge_allowed(rest[0], rest[1], rest[2], paths, rest[3]):
                 print(f"OK merge {rest[2]} allowed")
                 return 0
             print(f"FAIL merge {rest[2]} owner")
