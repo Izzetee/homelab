@@ -297,14 +297,28 @@ def check_kustomization(path, doc, app, dest=None):
             return
 
 
-def render_app(repo, tip, app):
-    """The documents `kustomize build` produces for apps/tools/<app> at TIP (inline patches and replacements included); None when it cannot be built."""
+def symlinks(repo, rev, paths):
+    """Paths below PATHS at REV that are symbolic links (tree mode 120000)."""
+    out = git(repo, "ls-tree", "-r", "-z", rev, "--", *paths)
+    return [e.split(b"\t", 1)[1].decode("utf-8", "replace") for e in out.split(b"\x00") if e.startswith(b"120000 ") and b"\t" in e]
+
+
+def render_app(repo, rev, app, shared_rev):
+    """The documents `kustomize build` produces for apps/tools/<app> at REV with the shared component roots of SHARED_REV (inline patches and replacements included); None when it cannot be built or a link is found."""
+    app_dir = f"apps/tools/{app}"
+    links = symlinks(repo, rev, [app_dir]) + symlinks(repo, shared_rev, list(SHARED))
+    if links:
+        for link in links:
+            fail(f"apps {safe(link)} symlink")
+        return None
     with tempfile.TemporaryDirectory(prefix="door-render.") as d:
-        # shortcut: the shared roots of TIP, not main's after a rebase merge (owner-merged only); upgrade: render the merge result
-        extra = [p for p in SHARED if git(repo, "ls-tree", "--name-only", tip, p, check=False).strip()]
-        arch = subprocess.run(["git", "-C", repo, "archive", tip, "--", f"apps/tools/{app}", *extra], capture_output=True, check=False)
-        if arch.returncode != 0 or subprocess.run(["tar", "-x", "-C", d], input=arch.stdout, capture_output=True, check=False).returncode != 0:
-            return None
+        extra = [p for p in SHARED if git(repo, "ls-tree", "--name-only", shared_rev, p, check=False).strip()]
+        for r, paths in ((rev, [app_dir]), (shared_rev, extra)):
+            if not paths:
+                continue
+            arch = subprocess.run(["git", "-C", repo, "archive", r, "--", *paths], capture_output=True, check=False)
+            if arch.returncode != 0 or subprocess.run(["tar", "-x", "-C", d], input=arch.stdout, capture_output=True, check=False).returncode != 0:
+                return None
         cmd = shlex.split(os.environ.get("DOOR_KUSTOMIZE", "")) or ["kustomize"]
         try:
             p = subprocess.run(cmd + ["build", os.path.join(d, "apps", "tools", app)], capture_output=True, check=False)
@@ -350,15 +364,27 @@ def check_app_routes(repo, base, tip, path, doc, app, base_hosts):
 
 def check_tree_apps(repo, base, tip, whole):
     changed = None
+    shared_rev = tip  # whole tree: as it is
+    branch_shared = False
     if not whole:
-        changed = {n.decode("utf-8", "replace") for n in git(repo, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=ACMR", base, tip).split(b"\x00") if n}
+        # one merge base serves both the branch's changes and the shared roots a rebase merge applies
+        mb = git(repo, "merge-base", base, tip, check=False).decode().strip()
+        if not mb:
+            fail("shared merge-base")
+            return
+        branch_shared = bool(git(repo, "diff", "--name-only", mb, tip, "--", *SHARED).strip())
+        if branch_shared and git(repo, "diff", "--name-only", mb, base, "--", *SHARED).strip():
+            fail("shared diverged")
+            return
+        shared_rev = tip if branch_shared else base
+        changed = {n.decode("utf-8", "replace") for n in git(repo, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=ACMR", mb, tip).split(b"\x00") if n}
     tip_files = [n for n in tree_files(repo, tip) if n.startswith("apps/tools/")]
     files = [n for n in tip_files if changed is None or n in changed]
     base_files = tree_files(repo, base)
     ns_cache = {}
     touched = {app_of(n) for n in files if app_of(n)}
     kust_dirs = {posixpath.dirname(n) for n in tip_files if posixpath.basename(n) in KUST_NAMES}
-    if not whole and git(repo, "diff", "--name-only", base, tip, "--", *SHARED).strip():
+    if branch_shared:
         touched = {d.split("/")[2] for d in kust_dirs if d.count("/") == 2}  # a shared component change (deletion included) is judged in every app
 
     def dest_of(app):
@@ -413,7 +439,7 @@ def check_tree_apps(repo, base, tip, whole):
         app = d.split("/")[2] if d.count("/") >= 2 else None
         if app is None or not APP_RE.match(app) or d != f"apps/tools/{app}":
             continue
-        rendered = render_app(repo, tip, app)
+        rendered = render_app(repo, tip, app, shared_rev)
         label = f"{d}/kustomization.yaml"
         if rendered is None:
             if app in touched:
@@ -657,7 +683,7 @@ def owner_parts_same(repo, base, tip, app):
     sels = owner_only(app)
     if not sels:
         return True
-    old, new = render_app(repo, base, app), render_app(repo, tip, app)
+    old, new = render_app(repo, base, app, base), render_app(repo, tip, app, base)
     return bool(old) and bool(new) and owner_parts(old, sels) == owner_parts(new, sels)
 
 
