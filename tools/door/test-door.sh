@@ -61,7 +61,12 @@ resources:
   - configmap.yaml
   - externalsecret.yaml
   - route.yaml
+components:
+  - ../../_restore-check/pg
 YAML
+mkdir -p apps/_restore-check/pg
+printf 'apiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\nresources:\n  - cm.yaml\n' >apps/_restore-check/pg/kustomization.yml
+printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: shared\n' >apps/_restore-check/pg/cm.yaml
 printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n  namespace: demo\ndata:\n  mode: one\n' >apps/tools/demo/configmap.yaml
 cat >apps/tools/demo/externalsecret.yaml <<'YAML'
 apiVersion: external-secrets.io/v1
@@ -415,6 +420,60 @@ kind: Kustomization
 resources:
   - ../../../platform/openbao'; }
 rule_case kust-noext 'FAIL kustomize apps/tools/demo/sub/Kustomization reference' k_noext
+# shared components: a components entry may name one directory below apps/_restore-check or apps/_backup-hook (demo uses _restore-check/pg on main)
+mkbranch kust-shared
+put apps/tools/demo/kustomization.yaml 'apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - configmap.yaml
+  - externalsecret.yaml
+  - route.yaml
+components:
+  - ../../_restore-check/pg
+labels:
+  - pairs:
+      app: demo'
+commit "Label an app that uses a shared component"
+door --dry-run kust-shared
+[[ $rc == 0 && $out == *'PLAN push kust-shared'* && $out != *FAIL* ]] && ok "kust-shared: a components entry naming apps/_restore-check/<x> is accepted and rendered" || bad "kust-shared: rc=$rc $out"
+door --check-tree kust-shared
+[[ $rc == 0 && $out == *"OK door tree $(cl rev-parse kust-shared | cut -c1-7)"* && $out != *FAIL* ]] && ok "kust-shared: --check-tree renders every app with the shared component: OK door tree <sha7>" || bad "kust-shared check-tree: rc=$rc $out"
+s_es() { put apps/_restore-check/pg/es.yaml 'apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: shared
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: shared
+  data:
+    - secretKey: k
+      remoteRef:
+        key: platform/x
+        property: v'; put apps/_restore-check/pg/kustomization.yml 'apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - cm.yaml
+  - es.yaml'; }
+s_del() { cl rm -q -r apps/_restore-check/pg; }
+rule_case shared-only-es 'FAIL externalsecret apps/tools/demo/kustomization.yaml scope' s_es
+rule_case shared-delete 'FAIL kustomize apps/tools/demo/kustomization.yaml build' s_del
+k_ref() { put apps/tools/demo/kustomization.yaml "apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+$1:
+  - $2"; }
+k_comp_up() { k_ref components ../../platform/openbao; }
+k_comp_trav() { k_ref components ../../_restore-check/pg/../../_argocd; }
+k_comp_erased() { k_ref components ../../_argocd/../_restore-check/pg; }
+k_res_shared() { k_ref resources ../../_restore-check/pg; }
+k_bases_shared() { k_ref bases ../../_backup-hook/single; }
+rule_case kust-comp-up 'FAIL kustomize apps/tools/demo/kustomization.yaml reference' k_comp_up
+rule_case kust-comp-traverse 'FAIL kustomize apps/tools/demo/kustomization.yaml reference' k_comp_trav
+rule_case kust-comp-erased 'FAIL kustomize apps/tools/demo/kustomization.yaml reference' k_comp_erased
+rule_case kust-res-shared 'FAIL kustomize apps/tools/demo/kustomization.yaml reference' k_res_shared
+rule_case kust-bases-shared 'FAIL kustomize apps/tools/demo/kustomization.yaml reference' k_bases_shared
 j_sonnet() { put apps/tools/demo/x.jsonnet '{}'; }
 rule_case jsonnet 'FAIL apps apps/tools/demo/x.jsonnet format' j_sonnet
 # the exception list: exact file and exact key only
@@ -709,6 +768,13 @@ mkbranch m-noapp
 put apps/tools/ghost/a.yaml 'a: 1'
 commit "An app directory that does not exist at main"
 owner_case "a directory of an app that does not exist at main" m-noapp 9
+mkbranch m-shared
+put apps/_restore-check/pg/cm.yaml 'apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shared2'
+commit "Change a shared component"
+owner_case "a change of apps/_restore-check" m-shared 50
 mkbranch m-secret
 c_otherapp
 commit "A cross-app secret inside the allowed directory"
@@ -783,6 +849,10 @@ dm 6 g-guard --user-go "$GOTS #6 @ $GH" --dry-run
 reset_stubs
 dm 1 clean --dry-run
 [[ $rc == 0 && $out == *"PLAN merge 1 head $(cl rev-parse clean)"* && $out != *'OK go'* ]] && nomerge && ok "merge --dry-run inside the allowlist: PLAN merge, no OK go line, no PUT" || bad "dry-run allowlist: rc=$rc $out"
+reset_stubs
+add_pr 51 kust-shared
+dm 51 kust-shared --dry-run
+[[ $rc == 0 && $out == *"PLAN merge 51 head $(cl rev-parse kust-shared)"* && $out != *'OK go'* ]] && nomerge && ok "merge --dry-run of an app change that uses a shared component: PLAN merge, no PUT" || bad "dry-run shared: rc=$rc $out"
 label_pr() { python3 - "$t/state/gh-state.json" "$1" <<'PYX'
 import json, sys
 s = json.load(open(sys.argv[1]))
