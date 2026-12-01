@@ -68,6 +68,48 @@
     validate: apparmor_parser -Q -K %s
   notify: Replace the container AppArmor profile
 
+- name: Wi-Fi nodes only, a timer that sets the chrony sources online again
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - name: chrony-online.service
+      content: |
+        [Unit]
+        Description=Set the chrony sources online
+        After=chrony.service
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/bin/chronyc online
+    - name: chrony-online.timer
+      content: |
+        [Unit]
+        Description=Set the chrony sources online every 10 minutes
+
+        [Timer]
+        OnBootSec=5min
+        OnUnitActiveSec=10min
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  register: node_prep_chrony_online
+  when: node_prep_wifi | bool
+
+# In check mode systemd_service fails for a unit file that the copy above has not written yet.
+- name: Wi-Fi nodes only, the chrony online timer enabled and started
+  ansible.builtin.systemd_service:
+    name: chrony-online.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ node_prep_chrony_online is changed }}"
+  when: node_prep_wifi | bool and not (ansible_check_mode and node_prep_chrony_online is changed)
+
 - name: Server only, the K3s configuration directory
   ansible.builtin.file:
     path: /etc/rancher/k3s

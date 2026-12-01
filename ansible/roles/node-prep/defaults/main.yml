@@ -9,3 +9,5 @@ node_prep_cri_apparmor_stacked_peers: true
 # forces someone to compare the new containerd template, re-render the file and move this pin (or remove the override once the
 # containerd of K3s carries the stacked-peer rules).
 node_prep_cri_apparmor_k3s_version: v1.37.2+k3s1
+# True on nodes registered with the node label homelab.io/link=wifi (read from the host's agent_config_yaml, which stays untouched).
+node_prep_wifi: "{{ 'homelab.io/link=wifi' in ((agent_config_yaml | default('{}')) | from_yaml).get('node-label', []) }}"
