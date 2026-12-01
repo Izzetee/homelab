@@ -406,9 +406,10 @@ merge_main() { # merge_main <n> <expected head> <GO record or empty> <dry 0|1>
   if [[ -n $record ]]; then
     go_bound "$n" "$sha" "$go_pr" "$go_head" "$rev" || exit 1
   else
-    # the allowlist: the paths of every commit of the PR (a path inside one existing app directory only); a GO record replaces it
+    # the allowlist: the paths of every commit of the PR (a path inside one existing app directory only) and no change of the app's parts listed in
+    # tools/door/owner-only.txt; a GO record replaces it
     hl log -z --name-only --no-renames --format= "$DOOR_SHA..$sha" | tr '\0' '\n' >"$TMP/paths.txt"
-    python3 "$CHK" merge-paths "$HL" "$DOOR_SHA" "$n" <"$TMP/paths.txt" || exit 1
+    python3 "$CHK" merge-paths "$HL" "$DOOR_SHA" "$n" "$sha" <"$TMP/paths.txt" || exit 1
     [[ $(jq -r '[.labels[]?.name] | index("needs-user") != null' <<<"$pr") == false ]] || { echo "FAIL merge $n needs-user"; exit 1; }
   fi
   TIP=$sha
