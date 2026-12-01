@@ -389,9 +389,9 @@ prometheusOperator:
     resources:
       requests:
         cpu: 10m
-        memory: 16Mi
-      limits:
         memory: 32Mi
+      limits:
+        memory: 128Mi
   thanosImage:
     tag: v0.42.5
     sha: 0a546b98a8dd47735456ab389983675ee363d68127e334937a9fceeea10da5e7
