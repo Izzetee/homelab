@@ -297,42 +297,38 @@ def check_kustomization(path, doc, app, dest=None):
             return
 
 
-def symlinks(repo, rev, paths):
-    """Paths below PATHS at REV that are symbolic links (tree mode 120000)."""
-    out = git(repo, "ls-tree", "-r", "-z", rev, "--", *paths)
-    return [e.split(b"\t", 1)[1].decode("utf-8", "replace") for e in out.split(b"\x00") if e.startswith(b"120000 ") and b"\t" in e]
-
-
-ATTR_PARENTS = (".gitattributes", "apps/.gitattributes", "apps/tools/.gitattributes")
-
-
-def attributes(repo, rev, paths):
-    """`.gitattributes` files that `git archive` of PATHS at REV would honour (export-subst, export-ignore): below PATHS and in the repository root, apps/ and apps/tools/."""
-    names = [e.split(b"\t", 1)[1].decode("utf-8", "replace") for e in git(repo, "ls-tree", "-r", "-z", rev, "--", *paths, *ATTR_PARENTS).split(b"\x00") if b"\t" in e]
-    return [n for n in names if n.rsplit("/", 1)[-1] == ".gitattributes"]
+def tree_entries(repo, rev, paths):
+    """(mode, sha, path) of every entry below PATHS at REV (`git ls-tree -r -z`; submodules appear as 160000)."""
+    out = []
+    for e in git(repo, "ls-tree", "-r", "-z", rev, "--", *paths).split(b"\x00"):
+        meta, _, name = e.partition(b"\t")
+        if name and len(meta.split()) == 3:
+            mode, _, sha = meta.decode("ascii", "replace").split()
+            out.append((mode, sha, name.decode("utf-8", "replace")))
+    return out
 
 
 def render_app(repo, rev, app, shared_rev):
-    """The documents `kustomize build` produces for apps/tools/<app> at REV with the shared component roots of SHARED_REV (inline patches and replacements included); None when it cannot be built or a link or a `.gitattributes` is found."""
+    """The documents `kustomize build` produces for apps/tools/<app> at REV with the shared component roots of SHARED_REV (inline patches and replacements included); None when it cannot be built or a link or a submodule is found. The tree is written blob by blob (`git cat-file blob`): no `git archive`, so no attribute file of the host or of the tree (export-subst, export-ignore, ident, filter) changes the bytes."""
     app_dir = f"apps/tools/{app}"
-    links = symlinks(repo, rev, [app_dir]) + symlinks(repo, shared_rev, list(SHARED))
-    if links:
-        for link in links:
-            fail(f"apps {safe(link)} symlink")
-        return None
-    attrs = attributes(repo, rev, [app_dir]) + attributes(repo, shared_rev, list(SHARED))
-    if attrs:
-        for a in attrs:
-            fail(f"apps {safe(a)} attributes")
+    extra = [p for p in SHARED if git(repo, "ls-tree", "--name-only", shared_rev, p, check=False).strip()]
+    entries = [(m, s, n) for m, s, n in tree_entries(repo, rev, [app_dir])]
+    if extra:
+        entries += tree_entries(repo, shared_rev, extra)
+    bad = [(m, n) for m, _, n in entries if m in ("120000", "160000")]
+    if bad:
+        for m, n in bad:
+            fail(f"apps {safe(n)} {'symlink' if m == '120000' else 'submodule'}")
         return None
     with tempfile.TemporaryDirectory(prefix="door-render.") as d:
-        extra = [p for p in SHARED if git(repo, "ls-tree", "--name-only", shared_rev, p, check=False).strip()]
-        for r, paths in ((rev, [app_dir]), (shared_rev, extra)):
-            if not paths:
-                continue
-            arch = subprocess.run(["git", "-C", repo, "archive", r, "--", *paths], capture_output=True, check=False)
-            if arch.returncode != 0 or subprocess.run(["tar", "-x", "-C", d], input=arch.stdout, capture_output=True, check=False).returncode != 0:
+        for _, sha, name in entries:
+            dest = os.path.normpath(os.path.join(d, name))
+            r = subprocess.run(["git", "-C", repo, "cat-file", "blob", sha], capture_output=True, check=False)
+            if r.returncode != 0 or not dest.startswith(d + os.sep):
                 return None
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as f:
+                f.write(r.stdout)
         cmd = shlex.split(os.environ.get("DOOR_KUSTOMIZE", "")) or ["kustomize"]
         try:
             p = subprocess.run(cmd + ["build", os.path.join(d, "apps", "tools", app)], capture_output=True, check=False)

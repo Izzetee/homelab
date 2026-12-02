@@ -1443,18 +1443,22 @@ print("units ok", check.fails)
 PYX
 ) || rc=$?
 [[ $rc == 0 && $out == *'FAIL apps apps/_restore-check/pg/link symlink'* && $out == *'FAIL apps apps/tools/demo/link symlink'* && $out == *'units ok 2'* ]] && ok "render_app: a link in the app directory of the revision or in a shared root of the shared revision: FAIL apps ... symlink, nothing archived" || bad "render_app symlink units: rc=$rc $out"
-# render_app: a .gitattributes (export-subst) in the app directory of REV stops it before anything is archived
+# render_app: attributes of the host (info/attributes) and of the tree (.gitattributes) with export-subst, export-ignore and ident do not change the render; no git archive is used
 at=$t/at
 git init -q -b main "$at"
 mkdir -p "$at/apps/tools/demo"
-printf 'x\n' >"$at/apps/tools/demo/a.yaml"
+printf 'id: $Format:%%H$ $Id$\n' >"$at/apps/tools/demo/a.yaml"
+printf 'ignored: 1\n' >"$at/apps/tools/demo/b.yaml"
 git -C "$at" add -A
 git -C "$at" commit -q -m clean
+printf '*.yaml export-subst ident\nb.yaml export-ignore\n' >"$at/.git/info/attributes"
 git -C "$at" checkout -q -b app-attr
-printf '*.yaml export-subst\n' >"$at/apps/tools/demo/.gitattributes"
-printf 'id: $Format:%%H$\n' >"$at/apps/tools/demo/b.yaml"
+printf '*.yaml export-subst ident\nb.yaml export-ignore\n' >"$at/apps/tools/demo/.gitattributes"
 git -C "$at" add -A
 git -C "$at" commit -q -m "app attributes"
+git -C "$at" checkout -q -b app-sub
+git -C "$at" update-index --add --cacheinfo 160000,0123456789012345678901234567890123456789,apps/tools/demo/sub
+git -C "$at" commit -q -m "submodule"
 rc=0
 out=$(python3 - "$ROOT/tools/door" "$at" 2>&1 <<'PYX'
 import subprocess, sys
@@ -1463,7 +1467,9 @@ sys.path.insert(0, sys.argv[1])
 import check
 repo = sys.argv[2]
 rev = lambda r: subprocess.run(["git", "-C", repo, "rev-parse", r], capture_output=True, text=True, check=True).stdout.strip()
-clean, attr = rev("main"), rev("app-attr")
+clean, attr, sub = rev("main"), rev("app-attr"), rev("app-sub")
+import os
+os.environ["DOOR_KUSTOMIZE"] = "sh -c 'for f in \"$2\"/*.yaml; do echo ---; cat \"$f\"; done' x"
 calls = []
 real = subprocess.run
 def spy(cmd, *a, **k):
@@ -1471,12 +1477,15 @@ def spy(cmd, *a, **k):
         calls.append(cmd)
     return real(cmd, *a, **k)
 check.subprocess.run = spy
-assert check.render_app(repo, attr, "demo", clean) is None, "a .gitattributes in the app directory of REV"
-assert not calls, "an archive call after a .gitattributes"
+docs = check.render_app(repo, clean, "demo", clean)
+assert docs is not None and {"id": "$Format:%H$ $Id$"} in docs and {"ignored": 1} in docs, "info/attributes must not change the render"
+assert check.render_app(repo, attr, "demo", clean) is not None and not check.fails, "a .gitattributes in the tree is not a failure and changes nothing"
+assert check.render_app(repo, sub, "demo", clean) is None, "a submodule"
+assert not calls, "an archive call"
 print("units ok", check.fails)
 PYX
 ) || rc=$?
-[[ $rc == 0 && $out == *'FAIL apps apps/tools/demo/.gitattributes attributes'* && $out == *'units ok 1'* ]] && ok "render_app: a .gitattributes in the app directory: FAIL apps ... attributes, nothing archived" || bad "render_app attributes units: rc=$rc $out"
+[[ $rc == 0 && $out == *'FAIL apps apps/tools/demo/sub submodule'* && $out == *'units ok 1'* ]] && ok "render_app: info/attributes and .gitattributes (export-subst, export-ignore, ident) change nothing; a submodule: FAIL apps ... submodule; no git archive" || bad "render_app attributes units: rc=$rc $out"
 
 # ---- value-free: canaries in no output, no stub argument list, no file
 cl checkout -q -B canary refs/remotes/origin/main
