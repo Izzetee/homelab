@@ -326,9 +326,13 @@ def render_app(repo, rev, app, shared_rev):
             r = subprocess.run(["git", "-C", repo, "cat-file", "blob", sha], capture_output=True, check=False)
             if r.returncode != 0 or not dest.startswith(d + os.sep):
                 return None
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            with open(dest, "wb") as f:
-                f.write(r.stdout)
+            try:
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with open(dest, "xb") as f:  # exclusive: names that collide on a case-insensitive or normalising file system, or a file and a directory of one name, never overwrite
+                    f.write(r.stdout)
+            except OSError:
+                fail(f"apps {safe(name)} collision")
+                return None
         cmd = shlex.split(os.environ.get("DOOR_KUSTOMIZE", "")) or ["kustomize"]
         try:
             p = subprocess.run(cmd + ["build", os.path.join(d, "apps", "tools", app)], capture_output=True, check=False)

@@ -1487,6 +1487,51 @@ PYX
 ) || rc=$?
 [[ $rc == 0 && $out == *'FAIL apps apps/tools/demo/sub submodule'* && $out == *'units ok 1'* ]] && ok "render_app: info/attributes and .gitattributes (export-subst, export-ignore, ident) change nothing; a submodule: FAIL apps ... submodule; no git archive" || bad "render_app attributes units: rc=$rc $out"
 
+# render_app: two entries that write to one file (case-insensitive file system) or a file and a directory of one name: FAIL apps ... collision, None
+co=$t/co
+git init -q -b main "$co"
+mkdir -p "$co/apps/tools/demo"
+printf 'x: 1\n' >"$co/apps/tools/demo/k.yaml"
+git -C "$co" add -A
+git -C "$co" commit -q -m clean
+blobx=$(printf 'a: 1\n' | git -C "$co" hash-object -w --stdin)
+blobz=$(printf 'a: 2\n' | git -C "$co" hash-object -w --stdin)
+git -C "$co" checkout -q -b app-case
+git -C "$co" update-index --add --cacheinfo "100644,$blobx,apps/tools/demo/A.yaml"
+git -C "$co" update-index --add --cacheinfo "100644,$blobz,apps/tools/demo/a.yaml"
+git -C "$co" commit -q -m "case pair"
+rc=0
+out=$(python3 - "$ROOT/tools/door" "$co" "$t" 2>&1 <<'PYX'
+import os, subprocess, sys, tempfile
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import check
+repo = sys.argv[2]
+rev = lambda r: subprocess.run(["git", "-C", repo, "rev-parse", r], capture_output=True, text=True, check=True).stdout.strip()
+clean, case = rev("main"), rev("app-case")
+os.environ["DOOR_KUSTOMIZE"] = "sh -c 'for f in \"$2\"/*.yaml; do echo ---; cat \"$f\"; done' x"
+with tempfile.TemporaryDirectory(dir=sys.argv[3]) as d:
+    open(os.path.join(d, "Probe"), "w").close()
+    insensitive = os.path.exists(os.path.join(d, "probe"))
+res = check.render_app(repo, case, "demo", clean)
+if insensitive:
+    assert res is None, "A.yaml and a.yaml on a case-insensitive file system"
+    assert check.fails == 1, check.fails
+else:
+    assert res is not None and not check.fails, "a case-sensitive file system keeps both files"
+# a file and a directory of one name cannot be written either way
+real = check.tree_entries
+def clash(repo, rev, paths):
+    out = real(repo, rev, paths)
+    return out + [("100644", out[0][1], "apps/tools/demo/k.yaml/inner.yaml")] if rev == clean and paths == ["apps/tools/demo"] else out
+check.fails = 0
+check.tree_entries = clash
+assert check.render_app(repo, clean, "demo", clean) is None, "a file and a directory of one name"
+print("units ok", "insensitive" if insensitive else "sensitive", check.fails)
+PYX
+) || rc=$?
+[[ $rc == 0 && $out == *'FAIL apps apps/tools/demo/k.yaml/inner.yaml collision'* && $out == *'units ok'* ]] && ok "render_app: names that collide (case-insensitive file system) or a file and a directory of one name: FAIL apps ... collision" || bad "render_app collision units: rc=$rc $out"
+
 # ---- value-free: canaries in no output, no stub argument list, no file
 cl checkout -q -B canary refs/remotes/origin/main
 put apps/tools/demo/c.yaml 'c: 1'
