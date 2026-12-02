@@ -1443,6 +1443,40 @@ print("units ok", check.fails)
 PYX
 ) || rc=$?
 [[ $rc == 0 && $out == *'FAIL apps apps/_restore-check/pg/link symlink'* && $out == *'FAIL apps apps/tools/demo/link symlink'* && $out == *'units ok 2'* ]] && ok "render_app: a link in the app directory of the revision or in a shared root of the shared revision: FAIL apps ... symlink, nothing archived" || bad "render_app symlink units: rc=$rc $out"
+# render_app: a .gitattributes (export-subst) in the app directory of REV stops it before anything is archived
+at=$t/at
+git init -q -b main "$at"
+mkdir -p "$at/apps/tools/demo"
+printf 'x\n' >"$at/apps/tools/demo/a.yaml"
+git -C "$at" add -A
+git -C "$at" commit -q -m clean
+git -C "$at" checkout -q -b app-attr
+printf '*.yaml export-subst\n' >"$at/apps/tools/demo/.gitattributes"
+printf 'id: $Format:%%H$\n' >"$at/apps/tools/demo/b.yaml"
+git -C "$at" add -A
+git -C "$at" commit -q -m "app attributes"
+rc=0
+out=$(python3 - "$ROOT/tools/door" "$at" 2>&1 <<'PYX'
+import subprocess, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import check
+repo = sys.argv[2]
+rev = lambda r: subprocess.run(["git", "-C", repo, "rev-parse", r], capture_output=True, text=True, check=True).stdout.strip()
+clean, attr = rev("main"), rev("app-attr")
+calls = []
+real = subprocess.run
+def spy(cmd, *a, **k):
+    if "archive" in cmd:
+        calls.append(cmd)
+    return real(cmd, *a, **k)
+check.subprocess.run = spy
+assert check.render_app(repo, attr, "demo", clean) is None, "a .gitattributes in the app directory of REV"
+assert not calls, "an archive call after a .gitattributes"
+print("units ok", check.fails)
+PYX
+) || rc=$?
+[[ $rc == 0 && $out == *'FAIL apps apps/tools/demo/.gitattributes attributes'* && $out == *'units ok 1'* ]] && ok "render_app: a .gitattributes in the app directory: FAIL apps ... attributes, nothing archived" || bad "render_app attributes units: rc=$rc $out"
 
 # ---- value-free: canaries in no output, no stub argument list, no file
 cl checkout -q -B canary refs/remotes/origin/main

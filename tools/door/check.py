@@ -303,13 +303,27 @@ def symlinks(repo, rev, paths):
     return [e.split(b"\t", 1)[1].decode("utf-8", "replace") for e in out.split(b"\x00") if e.startswith(b"120000 ") and b"\t" in e]
 
 
+ATTR_PARENTS = (".gitattributes", "apps/.gitattributes", "apps/tools/.gitattributes")
+
+
+def attributes(repo, rev, paths):
+    """`.gitattributes` files that `git archive` of PATHS at REV would honour (export-subst, export-ignore): below PATHS and in the repository root, apps/ and apps/tools/."""
+    names = [e.split(b"\t", 1)[1].decode("utf-8", "replace") for e in git(repo, "ls-tree", "-r", "-z", rev, "--", *paths, *ATTR_PARENTS).split(b"\x00") if b"\t" in e]
+    return [n for n in names if n.rsplit("/", 1)[-1] == ".gitattributes"]
+
+
 def render_app(repo, rev, app, shared_rev):
-    """The documents `kustomize build` produces for apps/tools/<app> at REV with the shared component roots of SHARED_REV (inline patches and replacements included); None when it cannot be built or a link is found."""
+    """The documents `kustomize build` produces for apps/tools/<app> at REV with the shared component roots of SHARED_REV (inline patches and replacements included); None when it cannot be built or a link or a `.gitattributes` is found."""
     app_dir = f"apps/tools/{app}"
     links = symlinks(repo, rev, [app_dir]) + symlinks(repo, shared_rev, list(SHARED))
     if links:
         for link in links:
             fail(f"apps {safe(link)} symlink")
+        return None
+    attrs = attributes(repo, rev, [app_dir]) + attributes(repo, shared_rev, list(SHARED))
+    if attrs:
+        for a in attrs:
+            fail(f"apps {safe(a)} attributes")
         return None
     with tempfile.TemporaryDirectory(prefix="door-render.") as d:
         extra = [p for p in SHARED if git(repo, "ls-tree", "--name-only", shared_rev, p, check=False).strip()]
