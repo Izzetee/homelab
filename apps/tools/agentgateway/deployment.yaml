@@ -59,7 +59,7 @@ spec:
               readOnly: true
       containers:
         - name: agentgateway
-          image: cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
+          image: cr.agentgateway.dev/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
           args:
             - -f
             - /config/config.yaml
