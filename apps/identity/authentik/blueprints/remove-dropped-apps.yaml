@@ -1,0 +1,19 @@
+# Removes the identity objects of apps that no longer exist: the application `litellm` with its OAuth2 provider (primary key 6; the
+# model gateway replaced it) and the unlinked OAuth2 provider named exactly `Provider for Grafana` (left from the previous Grafana).
+# Exactly these three objects, identified by slug, primary key and exact name; nothing else is named or changed.
+version: 1
+metadata:
+  name: homelab-remove-dropped-apps
+entries:
+  - model: authentik_core.application
+    state: absent
+    identifiers:
+      slug: litellm
+  - model: authentik_providers_oauth2.oauth2provider
+    state: absent
+    identifiers:
+      pk: 6
+  - model: authentik_providers_oauth2.oauth2provider
+    state: absent
+    identifiers:
+      name: Provider for Grafana

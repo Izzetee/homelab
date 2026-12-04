@@ -22,5 +22,6 @@ configMapGenerator:
       - blueprints/penpot-cloudflare.yaml
       - blueprints/penpot.yaml
       - blueprints/remove-legacy-grafana.yaml
+      - blueprints/remove-dropped-apps.yaml
 generatorOptions:
   disableNameSuffixHash: true
