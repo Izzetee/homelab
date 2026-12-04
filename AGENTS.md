@@ -73,6 +73,7 @@ Skills live in `.agents/skills/<name>/SKILL.md` (Agent Skills format). A harness
 |---|---|
 | `onboard-app` | A new application: namespace, project destination, Application, network policy, secrets, route, public name |
 | `change-app` | A change inside an existing application directory |
+| `offboard-app` | Removing an application: inventory, backups kept, store and identity objects, public name, final set |
 | `bump-image` | A new image version (Renovate or by hand) |
 | `backup-restore` | A manual backup, a restore drill, a restore |
 | `disaster-recovery` | Recovery order and checks after a loss of nodes, the store or the cluster |
