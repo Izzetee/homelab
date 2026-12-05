@@ -12,4 +12,4 @@ entries:
     identifiers:
       name: default-authentication-mfa-validation
     attrs:
-      not_configured_action: deny
+      not_configured_action: skip
