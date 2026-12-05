@@ -230,10 +230,10 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "Automatic merge: the same CI tool images (patch and minor; a major waits for its approval and is merged by hand), after ci-ok, Saturday daytime",
+      "description": "Automatic merge: the CI tool images of the workflow (patch and minor; a major waits for its approval and is merged by hand), after ci-ok, Saturday daytime; yamllint keeps the release age (its registry gives a release time)",
       "matchDatasources": ["docker"],
       "matchFileNames": [".github/workflows/ci.yml"],
-      "matchDepNames": ["ghcr.io/zizmorcore/zizmor", "ghcr.io/renovatebot/renovate", "ghcr.io/opentofu/opentofu", "ghcr.io/ansible/community-ansible-dev-tools"],
+      "matchDepNames": ["ghcr.io/zizmorcore/zizmor", "ghcr.io/renovatebot/renovate", "ghcr.io/opentofu/opentofu", "ghcr.io/ansible/community-ansible-dev-tools", "pipelinecomponents/yamllint"],
       "matchUpdateTypes": ["patch", "minor"],
       "automerge": true,
       "schedule": ["* 0-17 * * 6"],
