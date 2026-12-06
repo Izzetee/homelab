@@ -62,7 +62,7 @@ spec:
             - name: PENPOT_PUBLIC_URI
               value: "https://penpot.chill-town.de"
             - name: PENPOT_FLAGS
-              value: "enable-login-with-oidc enable-oidc-registration disable-registration disable-login-with-password disable-email-verification disable-admin-console disable-telemetry"
+              value: "enable-login-with-oidc enable-oidc-registration disable-registration disable-login-with-password disable-email-verification disable-admin-console disable-telemetry enable-mcp"
             - name: JAVA_OPTS
               value: "-Xms256m -Xmx768m"
             - name: PENPOT_TELEMETRY_ENABLED

@@ -259,3 +259,24 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
+---
+# MCP pod: ingress on 8401 from the `ingress` entity only; no egress rule (the namespace rule for DNS stays).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: penpot-mcp
+  namespace: penpot
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: penpot-mcp
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8401"
+              protocol: TCP

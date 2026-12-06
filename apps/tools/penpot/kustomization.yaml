@@ -7,6 +7,7 @@ resources:
   - frontend.yaml
   - backend.yaml
   - exporter.yaml
+  - mcp.yaml
   - valkey.yaml
   - service.yaml
   - pg-dump.yaml
@@ -15,8 +16,13 @@ resources:
 components:
   - ../../_backup-hook/single
   - ../../_restore-check/pg
-# settings of the restore check (apps/_restore-check)
 configMapGenerator:
+  # proxy configuration of the MCP pod; the name hash rolls the pod on a change
+  - name: penpot-mcp-proxy
+    namespace: penpot
+    files:
+      - nginx.conf=mcp-proxy.conf
+  # settings of the restore check (apps/_restore-check)
   - name: restore-check
     options:
       disableNameSuffixHash: true

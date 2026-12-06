@@ -1,4 +1,4 @@
-# The public name: the DNS opt-in, the `tunnel` listener, an X-Forwarded-Proto filter and no request timeout.
+# The public name: the DNS opt-in, the `tunnel` listener, an X-Forwarded-Proto filter and no request timeout. The `/mcp` paths have no backend here.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -14,6 +14,53 @@ spec:
   hostnames:
     - penpot.chill-town.de
   rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /mcp
+    - timeouts:
+        request: 0s
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: X-Forwarded-Proto
+                value: https
+      backendRefs:
+        - name: penpot-frontend
+          port: 8080
+---
+# The same name on the `penpot` listener of the LAN gateway: the two MCP paths go to the MCP pod, everything else to the frontend.
+# A rule without a backend answers 500 on the other `/mcp` paths.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: penpot-lan
+  namespace: penpot
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: penpot
+  hostnames:
+    - penpot.chill-town.de
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp/stream
+        - path:
+            type: Exact
+            value: /mcp/ws
+      timeouts:
+        request: 0s
+      backendRefs:
+        - name: penpot-mcp
+          port: 8401
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /mcp
     - timeouts:
         request: 0s
       filters:
