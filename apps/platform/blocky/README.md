@@ -14,7 +14,7 @@ there is no state to back up.
 
 Blocky answers in this order, and the first step that matches wins:
 
-1. custom records (`customDNS`): everything below `lan.chill-town.de` is answered with the gateway address, also without the internet;
+1. custom records (`customDNS`): everything below `lan.chill-town.de`, and `penpot.chill-town.de`, is answered with the gateway address, also without the internet;
 2. blocking (deny and allow lists of the client's groups): a blocked name gets `0.0.0.0` for 1 minute;
 3. cache (with prefetching of often asked names, per pod);
 4. conditional zones (`conditional`): the zones `local` (it holds `poecki.local`), `vault.poecki.de` and the reverse zone `1.168.192.in-addr.arpa` go
