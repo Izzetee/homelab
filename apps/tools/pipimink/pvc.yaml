@@ -1,0 +1,13 @@
+# The dumps of the nightly job, on the shared NFS class.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pipimink-backup
+  namespace: pipimink
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-k3s-data
+  resources:
+    requests:
+      storage: 1Gi

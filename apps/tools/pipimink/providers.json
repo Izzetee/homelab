@@ -1,0 +1,10 @@
+[
+  {
+    "name": "agentgateway",
+    "type": "openai-compatible",
+    "base_url": "http://agentgateway.agentgateway.svc.cluster.local/openai",
+    "api_key_env": "AGENTGATEWAY_API_KEY",
+    "timeout": "3m",
+    "models": []
+  }
+]

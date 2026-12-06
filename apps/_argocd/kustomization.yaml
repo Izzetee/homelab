@@ -37,6 +37,7 @@ resources:
   - agentgateway.yaml
   - wiki.yaml
   - penpot.yaml
+  - pipimink.yaml
   - blocky.yaml
   - hl-access.yaml
   - trivy-operator.yaml

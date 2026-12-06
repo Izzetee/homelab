@@ -12,4 +12,5 @@ juraticker
 monitoring
 open-webui
 penpot
+pipimink
 wiki

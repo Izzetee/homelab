@@ -132,7 +132,7 @@ metadata:
   name: apps-store
   namespace: argocd
 spec:
-  description: Chat workspace, news reader, wiki and design tool (read their secrets from the store)
+  description: Chat workspace, news reader, wiki, design tool and LLM router (read their secrets from the store)
   sourceRepos:
     - https://github.com/Izzetee/homelab.git
   destinations:
@@ -148,6 +148,8 @@ spec:
       namespace: penpot
     - server: https://kubernetes.default.svc
       namespace: dependency-track
+    - server: https://kubernetes.default.svc
+      namespace: pipimink
   clusterResourceWhitelist: []
   namespaceResourceBlacklist:
     - group: ""
