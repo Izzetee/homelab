@@ -131,6 +131,11 @@
       "allowedVersions": "/^18\\./"
     },
     {
+      "description": "Penpot images move together (frontend, backend, exporter, MCP server): one pull request per Penpot version",
+      "matchPackageNames": ["docker.io/penpotapp/**"],
+      "groupName": "penpot"
+    },
+    {
       "description": "Dummy image of a CI self-test, not a dependency",
       "matchPackageNames": ["example.test/**"],
       "enabled": false
