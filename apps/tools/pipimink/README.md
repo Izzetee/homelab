@@ -2,8 +2,8 @@
 
 LLM router with an embedded console, `pipimink.lan.chill-town.de` (LAN listener only), sign-in through the identity provider (OIDC).
 
-- **Release pin.** The image is pinned once in `kustomization.yaml` (`images:`) as `tag@digest` of the release index (amd64 and arm64). A new
-  release is taken only after its signature (keyless cosign, identity of the release workflow at the tag) and both platforms are verified.
+- **Release pin.** The image is pinned as `tag@digest` of the release index (amd64 and arm64) in `deployment.yaml` and `migrate-job.yaml`; both
+  carry the same pin. A new release is taken only after its signature (keyless cosign, identity of the release workflow at the tag) and both platforms are verified.
 - **Migration hook.** The schema is changed only by the Job `pipimink-migrate` (`pipimink migrate`), an Argo CD `Sync` hook. Wave 0: database,
   ExternalSecrets, ConfigMaps, Services, policies; wave 1: the migration Job; wave 2: the Deployment. The service runs with
   `DATABASE_MIGRATE_ON_START=false` and refuses to start while the schema is behind. The Job runs on every sync and is idempotent.
