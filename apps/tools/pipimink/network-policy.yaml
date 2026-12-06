@@ -23,8 +23,8 @@ spec:
             dns:
               - matchPattern: "*"
 ---
-# PiPiMink reaches its database, the model gateway and the identity provider (sign-in and token exchange use the LAN name), nothing else: no
-# internet, no other cluster service. Metrics are scraped by Prometheus.
+# pipimink: ingress on 8080 from the gateway and Prometheus; egress to the database (5432), the model gateway (4000) and, for sign-in and token
+# exchange by LAN name, the gateway entity (443) and the identity server (9000).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
