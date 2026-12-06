@@ -17,3 +17,42 @@ configMapGenerator:
       - RC_KNOWN=TEAM
       - RC_COUNTS=count=PROJECT.INACTIVE_SINCE
       - RC_EXTENSIONS=pg_trgm
+# The dump of this application needs a larger scratch budget than the shared default.
+patches:
+  - target:
+      kind: CronJob
+      labelSelector: homelab.io/restore-check=true
+    patch: |-
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: restore-check
+      spec:
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                initContainers:
+                  - name: select
+                    env:
+                      - name: RC_SCRATCH_MIB
+                        value: "7168"
+                    resources:
+                      requests:
+                        ephemeral-storage: 7424Mi
+                      limits:
+                        ephemeral-storage: 8Gi
+                containers:
+                  - name: restore
+                    env:
+                      - name: RC_SCRATCH_MIB
+                        value: "7168"
+                    resources:
+                      requests:
+                        ephemeral-storage: 7424Mi
+                      limits:
+                        ephemeral-storage: 8Gi
+                volumes:
+                  - name: scratch
+                    emptyDir:
+                      sizeLimit: 7680Mi
