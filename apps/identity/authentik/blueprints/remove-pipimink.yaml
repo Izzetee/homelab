@@ -1,0 +1,14 @@
+# Removes the identity objects of the LLM router's OIDC client: the application `pipimink` and its OAuth2 provider `pipimink`.
+# Exactly these two objects, identified by slug and exact name; nothing else is named or changed.
+version: 1
+metadata:
+  name: homelab-remove-pipimink
+entries:
+  - model: authentik_core.application
+    state: absent
+    identifiers:
+      slug: pipimink
+  - model: authentik_providers_oauth2.oauth2provider
+    state: absent
+    identifiers:
+      name: pipimink

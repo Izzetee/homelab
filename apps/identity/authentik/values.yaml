@@ -152,8 +152,3 @@ worker:
         secretKeyRef:
           name: authentik-oidc-clients
           key: penpot
-    - name: AUTHENTIK_OIDC_PIPIMINK_SECRET
-      valueFrom:
-        secretKeyRef:
-          name: authentik-oidc-clients
-          key: pipimink
