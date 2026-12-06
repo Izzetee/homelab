@@ -1,4 +1,3 @@
-# The dumps of the nightly job, on the shared NFS class.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
