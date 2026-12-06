@@ -9,7 +9,7 @@ Dependency-Track 5.2.2 (API server and frontend) in the namespace `dependency-tr
   frontend root file system is read-only (`/tmp` and `/etc/nginx/conf.d` are emptyDirs).
 - `cluster.yaml`: the PostgreSQL 18 database (CloudNativePG, database and owner `dtrack`). `pvc.yaml`: the claim of the dump sets.
 - `backup/`: a CronJob that dumps the database (`dtrack-<UTC>.dump` with checksum and a project count) and the restore check
-  (`apps/_backup-hook`, `apps/_restore-check`). A layer of its own because the backup hook component selects its source CronJob by kind.
+  (`apps/_backup-hook`, `apps/_restore-check`). A layer of its own because the backup hook component selects its source CronJob by kind. The restore check runs with a larger scratch budget than the shared default (one patch in `backup/kustomization.yaml`).
 - `sbom-upload.yaml`, `sbom-upload.py`: a CronJob that uploads the SBOM reports of the Trivy Operator (one project per namespace and image,
   version = tag, project tag = namespace) and prints counts only; `DRY_RUN=1` makes lookups and validates each report's CycloneDX document (`report.components`) without uploads. The project version is the plain tag: a tag field that holds a reference (`registry/repo:tag`, `repo:tag@sha256:…`) is cut to the part after the last `:` of its last path segment, and with no tag left the digest is used. Read access to the reports:
   `apps/platform/trivy-operator/sbom-reader.yaml`. Self-test: `python3 tools/sbom-upload/test.py`.
