@@ -10,11 +10,6 @@ resources:
   - pg-dump.yaml
   - routes.yaml
   - network-policy.yaml
-# one pin for the Deployment and the migration Job
-images:
-  - name: ghcr.io/izzetee/pipimink
-    newTag: v0.7.0
-    digest: sha256:5c3065e76b1a24b02688780c7542b47e40d66f1e437bd6dfdef7d5f74c5a401f
 components:
   - ../../_backup-hook/single
   - ../../_restore-check/pg
