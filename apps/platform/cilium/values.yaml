@@ -42,6 +42,11 @@ hubble:
     auto:
       enabled: true
       method: cronJob
+  # flows keep no URL query and no header values; the agents read it at start
+  redact:
+    enabled: true
+    http:
+      urlQuery: true
   relay:
     enabled: true
     resources:
