@@ -14,13 +14,15 @@ upstreams:
 # The LAN has no IPv6.
 connectIPVersion: v4
 
-# Local names. Everything below lan.chill-town.de and the name penpot.chill-town.de are answered here with the gateway address (works without the internet).
+# Local names. Everything below lan.chill-town.de is answered here with the gateway address (works without the internet).
+# The zone adds one alias: penpot.chill-town.de is a CNAME of lan.chill-town.de and so gets the same address; AAAA and HTTPS queries get the alias only, no address.
 customDNS:
   customTTL: 5m
   filterUnmappedTypes: true
   mapping:
     lan.chill-town.de: 192.168.1.3
-    penpot.chill-town.de: 192.168.1.3
+  zone: |
+    penpot.chill-town.de. 300 IN CNAME lan.chill-town.de.
 
 # Zones answered by another resolver. One resolver per zone (several would be asked in parallel and mixed).
 # The router holds the local records (its static DNS and the names of its DHCP clients): the zone local (it holds poecki.local), vault.poecki.de and the
