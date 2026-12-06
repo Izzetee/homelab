@@ -1,6 +1,7 @@
-# The LAN gateway of the cluster, on a fixed load balancer address: one listener, `lan` (port 443), serves *.lan.chill-town.de
-# with the wildcard certificate; routes for LAN-only names attach to it with `sectionName: lan`. The public routes attach to the
-# tunnel gateway (`homelab-tunnel`).
+# The LAN gateway of the cluster, on a fixed load balancer address. Listener `lan` (port 443) serves *.lan.chill-town.de with the
+# wildcard certificate; routes for LAN-only names attach to it with `sectionName: lan`. Listener `penpot` (port 443) serves the Penpot
+# name with its own certificate and takes routes from the namespace `penpot` only. The public routes attach to the tunnel gateway
+# (`homelab-tunnel`).
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -27,3 +28,18 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: penpot
+      protocol: HTTPS
+      port: 443
+      hostname: penpot.chill-town.de
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: penpot-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: penpot
