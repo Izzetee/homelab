@@ -144,3 +144,24 @@ spec:
         - action: replace
           targetLabel: job
           replacement: trivy-operator
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pipimink
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - pipimink
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pipimink
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      relabelings:
+        - action: replace
+          targetLabel: job
+          replacement: pipimink

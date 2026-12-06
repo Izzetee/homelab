@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline self-test of the backup producers and their hook mode (apps/_backup-hook, source only at this stage).
 
-Render part: the source-only components, no hook object or grant renders, eight restore check CronJobs with a deny-only policy each, the
+Render part: the source-only components, no hook object or grant renders, nine restore check CronJobs with a deny-only policy each, the
 CronJob itself renders exactly as its file, the producer script has the hook mode and takes the claim lock before its first write, the bounds
 and names hold.
 
@@ -32,6 +32,7 @@ APPS = [
     ("apps/tools/juraticker", "juraticker-pg-dump", "shell", "juraticker", "dump", True),
     ("apps/identity/authentik-db", "authentik-pg-dump", "shell", "authentik", "dump", False),
     ("apps/tools/penpot", "penpot-pg-dump", "shell", "penpot", "penpot", False),
+    ("apps/tools/pipimink", "pipimink-pg-dump", "shell", "pipimink", "dump", True),
     ("apps/tools/wiki", "wiki-pg-dump", "shell", "", "wiki", True),
     ("apps/tools/n8n", "n8n-backup", "python", "n8n", "files", True),
     ("apps/tools/uptime-kuma", "uptime-kuma-backup", "python", "uptimekuma", "files", True),
@@ -125,7 +126,7 @@ def render_checks():
         docs, _ = build(path)
         crons = [d for d in docs if d["kind"] == "CronJob" and d["metadata"].get("labels", {}).get("homelab.io/backup") == "true"]
         rcs = [d for d in docs if d["kind"] == "CronJob" and d["metadata"].get("labels", {}).get("homelab.io/restore-check") == "true"]
-        hooks = [d for d in docs if d["kind"] == "Job" or d.get("metadata", {}).get("labels", {}).get("homelab.io/backup-hook")]
+        hooks = [d for d in docs if (d["kind"] == "Job" and d["metadata"]["name"].startswith(cname + "-")) or d.get("metadata", {}).get("labels", {}).get("homelab.io/backup-hook")]
         tag = cname
         check(len(crons) == 1, f"{tag}: one backup CronJob")
         cron = crons[0]
@@ -162,8 +163,8 @@ def render_checks():
         check(("mode == \"manual\"" in script) if family == "python" else ('[ "$mode" = manual ]' in script or "manual) ;;" in script), f"{tag}: manual mode branch present")
     for family, found in heads.items():
         check(len(found) == 1, f"{family} producers: one shared head (lock, mode, guard, hook directory), no variant")
-    check(hooks_total == 0, f"hook objects rendered over the eight applications: {hooks_total} (this stage installs the producers and the restore checks only)")
-    check(restore_total == 8, f"restore check CronJobs rendered over the eight applications: {restore_total}")
+    check(hooks_total == 0, f"hook objects rendered over the nine applications: {hooks_total} (this stage installs the producers and the restore checks only)")
+    check(restore_total == 9, f"restore check CronJobs rendered over the nine applications: {restore_total}")
     check(not os.path.exists(os.path.join(base, "dispatcher")) and not os.path.exists(os.path.join(ROOT, "apps/identity/authentik/presync-hook.yaml")), "no hook directory of another kind and no second Authentik hook")
 
 

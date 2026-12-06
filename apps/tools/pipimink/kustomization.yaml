@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - pvc.yaml
+  - external-secrets.yaml
+  - cluster.yaml
+  - migrate-job.yaml
+  - deployment.yaml
+  - service.yaml
+  - pg-dump.yaml
+  - routes.yaml
+  - network-policy.yaml
+# one pin for the Deployment and the migration Job
+images:
+  - name: ghcr.io/izzetee/pipimink
+    newTag: v0.7.0
+    digest: sha256:5c3065e76b1a24b02688780c7542b47e40d66f1e437bd6dfdef7d5f74c5a401f
+components:
+  - ../../_backup-hook/single
+  - ../../_restore-check/pg
+configMapGenerator:
+  # the providers file; no name hash, a change bumps the pod annotation homelab.io/config-rev (README)
+  - name: pipimink-providers
+    options:
+      disableNameSuffixHash: true
+    files:
+      - providers.json
+  # settings of the restore check (apps/_restore-check)
+  - name: restore-check
+    options:
+      disableNameSuffixHash: true
+    literals:
+      - RC_SCHEDULE=20 6 * * 0
+      - RC_PREFIX=pipimink-
+      - RC_TABLES=models,benchmark_results,benchmark_task_configs,users,goose_db_version
+      - RC_KNOWN=benchmark_task_configs

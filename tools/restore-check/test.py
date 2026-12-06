@@ -49,6 +49,7 @@ APPS = [
     ("apps/tools/juraticker", "pg", "juraticker-pg-dump", None),
     ("apps/tools/wiki", "pg", "wiki-pg-dump", None),
     ("apps/tools/penpot", "pg", "penpot-pg-dump", None),
+    ("apps/tools/pipimink", "pg", "pipimink-pg-dump", None),
     ("apps/identity/authentik-db", "pg", "authentik-pg-dump", None),
     ("apps/tools/n8n", "sqlite", "n8n-backup", "database.sqlite"),
     ("apps/tools/uptime-kuma", "sqlite", "uptime-kuma-backup", "kuma.db"),
@@ -96,7 +97,7 @@ class App:
         docs = build(path)
         self.docs = docs
         self.cron = next(d for d in docs if d["kind"] == "CronJob" and d["metadata"]["name"] == cname)
-        self.hooks = [d for d in docs if d["kind"] == "Job"]  # none at this stage; a synthetic hook run uses the CronJob's own template
+        self.hooks = [d for d in docs if d["kind"] == "Job" and (d["metadata"]["name"].startswith(cname + "-") or d["metadata"].get("labels", {}).get("homelab.io/backup-hook"))]  # none at this stage (an app's own migration Job is no backup hook); a synthetic hook run uses the CronJob's own template
         rcs = [d for d in docs if d["kind"] == "CronJob" and d["metadata"].get("labels", {}).get("homelab.io/restore-check") == "true"]
         self.rc = rcs[0] if len(rcs) == 1 else None
         self.cm = next((d for d in docs if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "restore-check"), None)
