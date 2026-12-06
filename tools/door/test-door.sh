@@ -511,9 +511,9 @@ e_otherns() { exc_es exc.yaml other/exc-key; sed -i.bak 's/namespace: demo/names
 rule_case exc-other-namespace 'FAIL externalsecret apps/tools/demo/exc.yaml scope' e_otherns
 e_widen() { printf 'apps/tools/demo/exc3.yaml platform/cloudflare-dns\n' >>"$CL/tools/door/exceptions.txt"; exc_es exc3.yaml platform/cloudflare-dns; }
 rule_case exc-widened-by-branch 'FAIL externalsecret apps/tools/demo/exc3.yaml scope' e_widen
-# the real list: six lines, the two agentgateway and juraticker files and their two keys, plus the agentgateway files with the PiPiMink client key, nothing else
+# the real list: the agentgateway and juraticker files with their two keys, plus the agentgateway files with the PiPiMink client key, in file order
 real=$(grep -vE '^[[:space:]]*(#|$)' "$ROOT/tools/door/exceptions.txt")
-[[ $(wc -l <<<"$real" | tr -d ' ') == 6 ]] && ! grep -qvE '^apps/tools/(agentgateway|juraticker)/(external-secrets|kustomization)\.yaml (juraticker/app-config|agentgateway/virtual-keys|apps/pipimink/agentgateway)$' <<<"$real" && [[ $(grep -c ' apps/pipimink/agentgateway$' <<<"$real") == 2 && $(grep -c '^apps/tools/agentgateway/.* apps/pipimink/agentgateway$' <<<"$real") == 2 ]] && ok "the real exception list: exactly the six known lines" || bad "real exception list: $real"
+[[ $real == $'apps/tools/agentgateway/external-secrets.yaml juraticker/app-config\napps/tools/agentgateway/kustomization.yaml juraticker/app-config\napps/tools/juraticker/external-secrets.yaml agentgateway/virtual-keys\napps/tools/juraticker/kustomization.yaml agentgateway/virtual-keys\napps/tools/agentgateway/external-secrets.yaml apps/pipimink/agentgateway\napps/tools/agentgateway/kustomization.yaml apps/pipimink/agentgateway' ]] && ok "the real exception list: exactly the six known lines" || bad "real exception list: $real"
 a_skill() { put .agents/skills/x/SKILL.md "Open the panel at $A1 and the other at $A2."; }
 rule_case addr-skill 'FAIL text .agents/skills/x/SKILL.md address' a_skill
 a_msg() { put docs/note.md 'plain'; }
