@@ -13,11 +13,11 @@ resources:
   - network-policy.yaml
 images:
   - name: ghcr.io/izzetee/lawnews/backend
-    newTag: 9f9a78caf16783ba59de07e3d515b0b687f550e1
-    digest: sha256:827909e8b8d3570bd5eb6880da2eed0a4bf1f84cab398b5fa8e8ad2a0235116b
+    newTag: 82d009f6b75270b4b9ce437cf879eee453a607d9
+    digest: sha256:8138f00f04cbeffc724039917a4b99485cb7fedb7ec8127e43253f707c836215
   - name: ghcr.io/izzetee/lawnews/frontend
-    newTag: 68624f5a54d7e6a61f1c8e7a0da0bcb87599ce50
-    digest: sha256:cae2e09ac2d0bc3f2d71a67daaf8eaae825063a560592193ce180db8493fc013
+    newTag: 82d009f6b75270b4b9ce437cf879eee453a607d9
+    digest: sha256:c2c911166635144aed57bbfb297b179864a8421ab947bf96f695c8e8b4bd8a22
 components:
   - ../../_backup-hook/single
   - ../../_restore-check/pg
