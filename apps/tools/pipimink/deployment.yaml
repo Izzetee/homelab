@@ -39,7 +39,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: pipimink
-          image: ghcr.io/izzetee/pipimink:v0.7.0@sha256:5c3065e76b1a24b02688780c7542b47e40d66f1e437bd6dfdef7d5f74c5a401f
+          image: ghcr.io/izzetee/pipimink:v0.8.0@sha256:683fc918626a6a929106e5f6d52778d9f4e9754ec5bc72e4db06f5f4cf725565
           ports:
             - name: http
               containerPort: 8080
