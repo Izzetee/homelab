@@ -44,10 +44,12 @@ sys.exit(subprocess.run(sys.argv[4 + n:], env=env).returncode)
 }
 fresh() { rm -rf "$t/h" "$t/tmp"; mkdir -p "$t/h" "$t/tmp"; }
 # every fixture git call ignores the user's and the system's configuration, runs no hook and signs nothing
-gitc() {
+# and none of the variables that select a repository is inherited
+gitc() (
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_CEILING_DIRECTORIES
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 command git -C "$t/repo" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
     -c user.name=t -c user.email=t${AT}example.invalid "$@"
-}
+)
 mkrepo() {
   rm -rf "$t/repo"
   mkdir -p "$t/repo/tools/penpot" "$t/repo/tools/bao"
@@ -71,6 +73,12 @@ P=PI_DESIGN_LAN_PREFIX=192.0.2.
 
 # ---- install: gates refuse before any write
 mkrepo
+# a decoy repository selected through GIT_DIR must stay untouched while the fixture is built
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 command git init -q --bare "$t/decoy"
+snap() { find "$t/decoy" -type f -exec cksum {} + | LC_ALL=C sort; }
+decoy_before=$(snap)
+GIT_DIR="$t/decoy" GIT_WORK_TREE="$t/decoy" GIT_INDEX_FILE="$t/decoy/index" mkrepo
+[[ $(snap) == "$decoy_before" && $(gitc rev-parse --git-dir) == .git && -n $(gitc rev-parse HEAD) ]] && ok "fixture git ignores repository-selecting variables (decoy unchanged)" || bad "decoy repository touched or fixture not built"
 fresh
 before=$(files)
 touch "$t/repo/untracked"
