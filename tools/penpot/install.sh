@@ -14,13 +14,23 @@
 #   OK same <label>                                     already as wanted (same content, a regular file, the right mode), untouched
 #   FAIL <reason> [<label>]
 # Each file is replaced atomically, the set is not: a failure at file k leaves files 1..k-1 replaced (their OK lines and backups
-# exist) and the rest untouched. Rollback: copy each backup of this run back over its target; remove targets whose line said old=none.
+# exist) and the rest untouched. Rollback: copy each backup of this run back over its target (content only: set the old mode by hand)
+# and remove targets whose line said old=none.
 set -euo pipefail
 
 # raw tool messages could carry a path: stderr goes to /dev/null, only our own lines go to fd 3
 exec 3>&2 2>/dev/null
-fail() { echo "FAIL $*" >&3; exit 1; }
+failed=0 scratch="" cur=""
+fail() { failed=1; echo "FAIL $*" >&3; exit 1; }
 trap 'fail "unexpected error"' ERR
+# one EXIT trap: clean up, and never leave without a FAIL line when the exit code is not 0
+on_exit() {
+  local code=$?
+  [[ -z $scratch ]] || rm -rf "$scratch"
+  [[ -z $cur ]] || rm -f "$cur"
+  [[ $code == 0 || $failed == 1 ]] || echo "FAIL unexpected exit" >&3
+}
+trap on_exit EXIT
 sha12() { { shasum -a 256 "$1" || sha256sum "$1"; } | cut -c1-12; }
 mode() { stat -c %a "$1" || stat -f %Lp "$1"; }
 
@@ -84,8 +94,6 @@ tmpbase=$(rp "${TMPDIR:-/tmp}") || fail "scratch unresolvable"
 ! inside "$tmpbase" || fail "scratch inside checkout"
 umask 077
 scratch=$(mktemp -d "$tmpbase/penpot-install.XXXXXX")
-cur=""
-trap 'rm -rf "$scratch"; [[ -z $cur ]] || rm -f "$cur"' EXIT
 sed "s/@LAN_PREFIX@/$prefix/" "$here/pi-design" > "$scratch/pi-design"
 [[ $(grep -c '@[A-Z_]*@' "$scratch/pi-design" || true) == 0 ]] || fail "render left a placeholder"
 srcs[1]=$scratch/pi-design
