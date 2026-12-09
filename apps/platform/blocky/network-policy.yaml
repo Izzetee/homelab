@@ -107,7 +107,6 @@ spec:
     - toFQDNs:
         - matchName: adaway.org
         - matchName: big.oisd.nl
-        - matchName: bitbucket.org
         - matchName: gitlab.com
         - matchName: hostfiles.frogeye.fr
         - matchName: lists.cyberhost.uk

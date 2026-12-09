@@ -33,7 +33,7 @@ Blocky answers in this order, and the first step that matches wins:
 ## Deny lists
 
 `blocking.denylists` maps a group name to a list of sources: a URL, a file, or an inline block. Group `ads` holds the block lists of the previous
-resolver (37 URLs); group `adblockoff` holds no entry (see Per-client groups); group `canary` holds one inline name that exists nowhere and is
+resolver (36 URLs); group `adblockoff` holds no entry (see Per-client groups); group `canary` holds one inline name that exists nowhere and is
 always blocked.
 
 - Add a list: put its URL under a group, **and add the list's host as an exact name** (`matchName`) to the `toFQDNs` rule of
