@@ -16,7 +16,7 @@ def load():
     assert spec is not None
     m = importlib.util.module_from_spec(spec)
     loader.exec_module(m)
-    setattr(m, "BACKOFF", 0)
+    vars(m)["BACKOFF"] = 0
     return m
 
 
@@ -152,7 +152,7 @@ def serve(handler):
 srv, psrv = serve(Fake), serve(Proxy)
 PORT, PPORT = srv.server_address[1], psrv.server_address[1]
 URL = f"http://127.0.0.1:{PORT}/mcp"
-setattr(mod, "URL", URL)
+vars(mod)["URL"] = URL
 tmp = tempfile.mkdtemp(prefix="test-export.", dir=os.environ.get("TMPDIR") or None)
 
 
@@ -259,7 +259,7 @@ except Exception:
 check(S.proxy >= 1, "control: a default opener uses the proxy of the environment")
 S.reset()
 mod = load()  # built with the proxy variables set: only its own opener keeps the proxy out
-setattr(mod, "URL", URL)
+vars(mod)["URL"] = URL
 d = frames("proxy")
 rc, out = run(d, ["b1"])
 outputs.append(out)
