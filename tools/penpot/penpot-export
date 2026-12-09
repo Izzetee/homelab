@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""penpot-export: export Penpot boards as PNG through the hosted MCP server (export_shape only).
+
+Usage: penpot-export <frames-dir> <board-id> [<board-id> ...]
+Reads the key from PENPOT_MCP_KEY (set by `homelab-bao run penpot-mcp -- ...`); never prints it. The key goes only to the fixed URL
+below, in the Authorization header: no environment variable or argument changes the endpoint, no proxy is used, no redirect is followed.
+Writes <frames-dir>/<board-id>.png (mode 0600). Prints one status line per board, no image data and no server text.
+Optional: PENPOT_EXPORT_TRIES (1..5, default 5), PENPOT_EXPORT_TIMEOUT (seconds, 1..600, default 180).
+The file must be open and connected ("Connect here") in Penpot while this runs.
+"""
+import base64, json, os, re, sys, tempfile, time, urllib.error, urllib.request
+
+URL = "https://penpot.chill-town.de/mcp/stream"  # the tests replace this module constant in-process; nothing else does
+BACKOFF = 2  # seconds times the attempt number between attempts
+ID_RE = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _clamp(name, default, lo, hi):
+    try:
+        v = int(os.environ.get(name, default))
+    except ValueError:
+        v = default
+    return max(lo, min(hi, v))
+
+
+TIMEOUT = _clamp("PENPOT_EXPORT_TIMEOUT", 180, 1, 600)
+TRIES = _clamp("PENPOT_EXPORT_TRIES", 5, 1, 5)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # a 3xx becomes an HTTPError
+
+
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+
+
+class Mcp:
+    def __init__(self, url, key):
+        self.url, self.key, self.session, self.n = url, key, None, 0
+
+    def _post(self, payload, timeout):
+        h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+             "Authorization": "Bearer " + self.key}
+        if self.session:
+            h["Mcp-Session-Id"] = self.session
+        req = urllib.request.Request(self.url, json.dumps(payload).encode(), h, method="POST")
+        with OPENER.open(req, timeout=timeout) as r:
+            self.session = r.headers.get("Mcp-Session-Id") or self.session
+            body = r.read().decode("utf-8", "replace")
+            ctype = r.headers.get("Content-Type", "")
+        if not body.strip():
+            return None
+        if "text/event-stream" in ctype:
+            msgs = [json.loads(l[5:].strip()) for l in body.splitlines() if l.startswith("data:") and l[5:].strip()]
+            want = payload.get("id")
+            msgs = [m for m in msgs if m.get("id") == want] or msgs
+            return msgs[-1] if msgs else None
+        return json.loads(body)
+
+    def call(self, method, params, timeout=60):
+        self.n += 1
+        msg = self._post({"jsonrpc": "2.0", "id": self.n, "method": method, "params": params}, timeout)
+        if msg is None or "error" in msg:
+            raise RuntimeError(method)  # the server's message is never kept
+        return msg["result"]
+
+    def notify(self, method):
+        self._post({"jsonrpc": "2.0", "method": method}, 30)
+
+    def close(self):
+        if not self.session:
+            return
+        req = urllib.request.Request(self.url, method="DELETE",
+                                     headers={"Authorization": "Bearer " + self.key, "Mcp-Session-Id": self.session})
+        try:
+            OPENER.open(req, timeout=10).read()
+        except Exception:
+            pass
+
+
+def save(dest, bid, data):
+    fd, tmp = tempfile.mkstemp(dir=dest, prefix=".penpot-export-")  # O_EXCL, 0600
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, os.path.join(dest, bid + ".png"))
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def main(argv):
+    if len(argv) < 3:
+        sys.exit(__doc__)
+    dest, ids = argv[1], argv[2:]
+    bad = [i for i in ids if not ID_RE.fullmatch(i)]
+    if bad:
+        sys.exit(f"FAIL invalid board id(s): {len(bad)}")
+    if not os.path.isdir(dest) or os.path.islink(dest):
+        sys.exit("FAIL frames dir missing or a symlink")
+    key = os.environ.get("PENPOT_MCP_KEY", "")
+    if not key:
+        sys.exit("FAIL PENPOT_MCP_KEY not set (start through homelab-bao run penpot-mcp)")
+    os.umask(0o077)
+    mcp = Mcp(URL, key)
+    ok = 0
+    try:
+        try:
+            mcp.call("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                    "clientInfo": {"name": "penpot-export", "version": "1"}})
+            mcp.notify("notifications/initialized")
+        except (RuntimeError, ValueError, KeyError, TypeError, AttributeError, OSError) as e:
+            print(f"FAIL initialize {type(e).__name__}")
+            return 1
+        for bid in ids:
+            err = "no image in result"
+            for attempt in range(1, TRIES + 1):
+                try:
+                    res = mcp.call("tools/call", {"name": "export_shape",
+                                                  "arguments": {"shapeId": bid, "format": "png"}}, TIMEOUT)
+                    imgs = [c for c in res.get("content", []) if c.get("type") == "image"]
+                    if res.get("isError") or not imgs:
+                        err = "tool error" if res.get("isError") else "no image in result"
+                    else:
+                        data = base64.b64decode(imgs[0]["data"], validate=True)
+                        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+                            err = "not a PNG"
+                        else:
+                            save(dest, bid, data)
+                            print(f"ok {bid}.png bytes={len(data)} attempt={attempt}")
+                            ok += 1
+                            break
+                except RuntimeError:
+                    err = "rpc error"
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    err = "bad response"
+                except (TimeoutError, urllib.error.URLError, OSError) as e:
+                    err = type(e).__name__
+                if attempt < TRIES:
+                    time.sleep(BACKOFF * attempt)
+            else:
+                print(f"FAIL {bid} {err}")
+    finally:
+        mcp.close()
+    print(f"exported {ok}/{len(ids)}")
+    return 0 if ok == len(ids) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
