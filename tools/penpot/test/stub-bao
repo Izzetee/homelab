@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Stand-in for homelab-bao in the launcher test: records its own path and arguments (never values) in $HOME/bao-calls.log.
+# STUB_STATUS_FAIL=1 and STUB_LOGIN_FAIL=1 make `status` and `login` fail.
+set -euo pipefail
+{ printf 'self=%s\n' "$0"; printf 'argv=%s\n' "$*"; } >> "$HOME/bao-calls.log"
+case ${1:-} in
+  status) [[ -z ${STUB_STATUS_FAIL:-} ]] ;;
+  login) [[ -z ${STUB_LOGIN_FAIL:-} ]] ;;
+esac

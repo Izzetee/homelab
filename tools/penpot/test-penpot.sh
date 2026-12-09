@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Self-test of tools/penpot: the launcher and the installer in a temporary home, the exporter against a fake MCP server, the pi extension
+# with stubs, shellcheck, and a check that the real install targets of this machine were not touched. Nothing is written outside a
+# temporary directory. Canaries are built at run time. Last line `test-penpot OK` when everything passed.
+set -euo pipefail
+cd "$(dirname "$0")"
+HERE=$PWD
+fails=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fails=$((fails + 1)); }
+skip() { echo "skip $1"; }
+AT=@ # an at sign is written through a variable: this tree holds no e-mail-shaped literal
+
+# sha256 of the real install targets of this machine (read only), compared at the end
+realsha() {
+  local f
+  for f in "$HOME/.local/bin/penpot-export" "$HOME/.local/bin/pi-design" "$HOME/.local/bin/homelab-bao" \
+    "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/penpot-export.ts"; do
+    if [[ -f $f ]]; then { shasum -a 256 "$f" 2>/dev/null || sha256sum "$f"; } | cut -c1-12; else echo none; fi
+  done
+}
+real_before=$(realsha)
+
+t=$(mktemp -d "${TMPDIR:-/tmp}/test-penpot.XXXXXX")
+trap 'rm -rf "$t"' EXIT
+t=$(cd "$t" && pwd -P)
+PY=$(command -v python3)
+NODE=$(command -v node || true)
+
+# clean <home> <tmpdir> [NAME=value ...] -- <command ...>: run with an environment of exactly HOME, TMPDIR, a fixed PATH and the named
+# variables; returns the command's exit code (nothing is inherited, and no env binary is involved)
+clean() {
+  local home=$1 tmp=$2 named=()
+  shift 2
+  while [[ $1 != -- ]]; do named+=("$1"); shift; done
+  shift
+  "$PY" -c '
+import subprocess, sys
+home, tmp, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+env = {"HOME": home, "TMPDIR": tmp, "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"}
+env.update(a.split("=", 1) for a in sys.argv[4:4 + n])
+sys.exit(subprocess.run(sys.argv[4 + n:], env=env).returncode)
+' "$home" "$tmp" "${#named[@]}" ${named[@]+"${named[@]}"} "$@"
+}
+fresh() { rm -rf "$t/h" "$t/tmp"; mkdir -p "$t/h" "$t/tmp"; }
+gitc() { git -C "$t/repo" -c user.name=t -c user.email=t${AT}example.invalid "$@"; }
+mkrepo() {
+  rm -rf "$t/repo"
+  mkdir -p "$t/repo/tools/penpot" "$t/repo/tools/bao"
+  cp "$HERE/penpot-export" "$HERE/pi-design" "$HERE/install.sh" "$HERE/penpot-export.ts" "$t/repo/tools/penpot/"
+  cp "$HERE/../bao/homelab-bao" "$t/repo/tools/bao/"
+  git -C "$t/repo" init -q -b main
+  git -C "$t/repo" add tools
+  gitc commit -q -m fixture
+  git -C "$t/repo" update-ref refs/remotes/origin/main HEAD
+}
+files() { find "$t/h" | wc -l | tr -d ' '; }
+mode() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }
+alloutput=""
+inst() { # inst [NAME=value ...] -- args: run the fixture's install.sh, output in $out, code in $rc
+  rc=0
+  out=$(clean "$t/h" "$t/tmp" "$@" 2>&1) || rc=$?
+  alloutput+="$out"$'\n'
+}
+INSTALL=(bash "$t/repo/tools/penpot/install.sh")
+P=PI_DESIGN_LAN_PREFIX=192.0.2.
+
+# ---- install: gates refuse before any write
+mkrepo
+fresh
+before=$(files)
+touch "$t/repo/untracked"
+inst $P -- "${INSTALL[@]}"
+[[ $rc != 0 && $out == *'FAIL source not clean main'* && $(files) == "$before" ]] && ok "install: dirty tree refused, nothing written" || bad "install dirty: rc=$rc $out"
+rm "$t/repo/untracked"
+gitc commit -q --allow-empty -m extra
+inst $P -- "${INSTALL[@]}"
+[[ $rc != 0 && $out == *'FAIL source not clean main'* && $(files) == "$before" ]] && ok "install: HEAD != origin/main refused, nothing written" || bad "install head: rc=$rc $out"
+git -C "$t/repo" update-ref refs/remotes/origin/main HEAD
+for v in "" "PI_DESIGN_LAN_PREFIX=192.0.2" "PI_DESIGN_LAN_PREFIX=abc." "PI_DESIGN_LAN_PREFIX=300.1." "PI_DESIGN_LAN_PREFIX=1.2.3.4."; do
+  inst ${v:+"$v"} -- "${INSTALL[@]}"
+  [[ $rc != 0 && $out == *FAIL* && $(files) == "$before" ]] && ok "install: prefix '${v#*=}' refused, nothing written" || bad "install prefix '$v': rc=$rc $out"
+done
+mkdir -p "$t/repo/x" "$t/h/.local"
+ln -s "$t/repo/x" "$t/h/.local/bin"
+inst $P -- "${INSTALL[@]}"
+[[ $rc != 0 && $out == *'inside checkout'* && -z $(ls -A "$t/repo/x") ]] && ok "install: ~/.local/bin inside the checkout refused" || bad "install bin link: rc=$rc $out"
+rm "$t/h/.local/bin"
+ln -s "$t/repo/x" "$t/h/.local/state"
+inst $P -- "${INSTALL[@]}"
+[[ $rc != 0 && $out == *'inside checkout'* && -z $(ls -A "$t/repo/x") ]] && ok "install: backup dir inside the checkout refused" || bad "install state link: rc=$rc $out"
+rm "$t/h/.local/state"
+inst $P "TMPDIR=$t/repo" -- "${INSTALL[@]}"
+[[ $rc != 0 && $out == *'FAIL scratch inside checkout'* && -z $(git -C "$t/repo" status --porcelain) ]] && ok "install: scratch inside the checkout refused, tree still clean" || bad "install scratch: rc=$rc $out"
+
+# ---- install: dry run, real run, same, changed
+fresh
+before=$(files)
+inst $P -- "${INSTALL[@]}" --dry-run
+[[ $rc == 0 && $(grep -c '^PLAN install ' <<<"$out") == 4 && $(files) == "$before" && -z $(ls -A "$t/tmp") ]] && ok "install --dry-run: 4 PLAN lines, nothing written, scratch removed" || bad "install dry-run: rc=$rc $out"
+inst $P -- "${INSTALL[@]}"
+B=$t/h/.local/bin
+X=$t/h/.pi/agent/extensions/penpot-export.ts
+[[ $rc == 0 && $(grep -c '^OK install ' <<<"$out") == 4 && $(mode "$B/penpot-export") == 700 && $(mode "$B/pi-design") == 700 && $(mode "$B/homelab-bao") == 700 && $(mode "$X") == 600 ]] && ok "install: 4 files, modes 700/700/700/600" || bad "install real: rc=$rc $out"
+cmp -s "$B/penpot-export" "$t/repo/tools/penpot/penpot-export" && cmp -s "$B/homelab-bao" "$t/repo/tools/bao/homelab-bao" && cmp -s "$X" "$t/repo/tools/penpot/penpot-export.ts" && ok "install: exporter, helper and extension are verbatim copies" || bad "install cmp"
+[[ $(grep -c '@[A-Z_]*@' "$B/pi-design" || true) == 0 && $(grep -c "^LAN_PREFIX='192.0.2.'" "$B/pi-design" || true) == 1 ]] && ok "install: the launcher is rendered, no placeholder left" || bad "install render"
+inst $P -- "${INSTALL[@]}"
+[[ $rc == 0 && $(grep -c '^OK same ' <<<"$out") == 4 && ! -e $t/h/.local/state ]] && ok "install: second run 4x OK same, no backup" || bad "install same: rc=$rc $out"
+echo "# changed" >> "$B/penpot-export"
+inst $P -- "${INSTALL[@]}"
+bk=$(find "$t/h/.local/state/penpot-tools" -type f | wc -l | tr -d ' ')
+[[ $rc == 0 && $bk == 1 && $(grep -c '^OK install penpot-export old=' <<<"$out") == 1 && $(mode "$t/h/.local/state/penpot-tools") == 700 \
+  && $(mode "$(find "$t/h/.local/state/penpot-tools" -type f)") == 600 ]] && ok "install: a changed target is backed up (0600 in a 0700 dir) and replaced" || bad "install changed: rc=$rc bk=$bk $out"
+[[ $(grep -c '192\.0\.2\|/' <<<"$alloutput" || true) == 0 && $alloutput != *"$t"* ]] && ok "install: no output line holds the prefix or a path" || bad "install output has a value or a path"
+
+# ---- launcher, installed copy in the temporary home, stub helper, fake resolver
+inst $P -- "${INSTALL[@]}"
+cp "$HERE/test/stub-bao" "$B/homelab-bao"
+{ echo "#!$PY"; cat "$HERE/test/stub-python3"; } > "$B/python3"
+chmod 700 "$B/homelab-bao" "$B/python3"
+pd() { # pd <dns answers as JSON> [NAME=value ...]: run the installed launcher; stdout in $lo, stderr in $le, code in $rc
+  rm -f "$t/h/bao-calls.log" "$t/h/fake-python.log"
+  printf '%s' "$1" > "$t/h/fake-dns.json"
+  shift
+  rc=0
+  clean "$t/h" "$t/tmp" "$@" -- bash "$B/pi-design" --x > "$t/lo" 2> "$t/le" || rc=$?
+  lo=$(cat "$t/lo")
+  le=$(cat "$t/le")
+}
+pd '["v4 192.0.2.10"]'
+[[ $rc == 0 && $(sed -n 1p "$t/h/bao-calls.log") == "self=$B/homelab-bao" && $(sed -n 2p "$t/h/bao-calls.log") == "argv=status" \
+  && $(sed -n 4p "$t/h/bao-calls.log") == "argv=run penpot-mcp -- $t/h/.pi/agent/bin/pi --x" ]] && ok "launcher: all addresses in the prefix: status, then run penpot-mcp -- pi" || bad "launcher accept: rc=$rc $le"
+[[ $(cat "$t/h/fake-python.log") == "host=penpot.chill-town.de" ]] && ok "launcher: the host is passed as an argument" || bad "launcher host argument"
+for a in '["v4 192.0.2.10", "v6 2001:db8::10"]' '["v6 2001:db8::10"]' '["v4 198.51.100.7"]' '["v4 192.0.2.10", "v4 198.51.100.7"]' '"gaierror"' '[]'; do
+  pd "$a"
+  [[ $rc == 1 && -z $lo && ! -s $t/h/bao-calls.log && $le == *'does not resolve into the configured prefix'* && $le != *192.0.2* && $le != *198.51.100* && $le != *2001:db8* ]] \
+    && ok "launcher: refused for $a" || bad "launcher refuse $a: rc=$rc $lo $le"
+done
+pd '["v4 192.0.2.10"]' STUB_STATUS_FAIL=1 STUB_LOGIN_FAIL=1
+[[ $rc == 1 && $le == *'FAIL login did not complete'* ]] && ok "launcher: status and login failing: FAIL" || bad "launcher login fail: rc=$rc $le"
+rc=0
+out=$(clean "$t/h" "$t/tmp" -- bash "$t/repo/tools/penpot/pi-design" 2>&1) || rc=$?
+[[ $rc == 1 && $out == *'FAIL not installed'* ]] && ok "launcher: the unrendered repo copy refuses to start" || bad "launcher unrendered: rc=$rc $out"
+
+# ---- exporter against the fake server
+sub() { # sub <name> <home> <command ...>: a sub-test that prints ok/FAIL lines
+  local name=$1 home=$2
+  shift 2
+  rc=0
+  out=$(clean "$home" "$t/tmp" PYTHONDONTWRITEBYTECODE=1 PENPOT_TEST_OTHER=1 -- "$@" 2>&1) || rc=$?
+  echo "$out"
+  if [[ $rc == 0 && $out != *$'\nFAIL'* && $out != FAIL* ]]; then ok "$name"; else bad "$name: rc=$rc"; fi
+}
+fresh
+sub "exporter test" "$t/h" "$PY" "$HERE/test/test-export.py"
+
+# ---- extension
+if [[ -z $NODE ]]; then
+  skip "extension test: node not found"
+else
+  fresh
+  sub "extension test" "$t/h" "$NODE" "$HERE/test/extension.test.mjs"
+  [[ $out != skip* && $out != *$'\nskip'* ]] || skip "extension test: node too old"
+fi
+
+# ---- shellcheck
+if command -v shellcheck >/dev/null; then
+  shellcheck "$HERE/pi-design" "$HERE/install.sh" "$HERE/test-penpot.sh" "$HERE/test/stub-bao" && ok "shellcheck: launcher, installer, runner, stub" || bad "shellcheck"
+else
+  skip "shellcheck not installed"
+fi
+
+# ---- the real install targets of this machine were not touched
+[[ $(realsha) == "$real_before" ]] && ok "real targets unchanged (4)" || bad "real targets changed"
+
+if ((fails)); then echo "test-penpot: $fails FAILED"; exit 1; fi
+echo "test-penpot OK"

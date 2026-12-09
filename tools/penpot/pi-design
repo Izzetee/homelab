@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# pi for Penpot design sessions: the Penpot MCP key comes from the store (the extension penpot-export then offers its tools).
+# Used by an editor agent entry as the pi command; stdout is the RPC channel, so every message here goes to stderr.
+# Starts only when every address of the Penpot host is an IPv4 address inside the configured prefix; otherwise nothing is started.
+# The repo copy is a template: tools/penpot/install.sh writes the prefix into the installed copy and installs the helper it calls.
+set -euo pipefail
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.pi/agent/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+PENPOT_HOST='penpot.chill-town.de'
+LAN_PREFIX='@LAN_PREFIX@'
+bao_tool="$HOME/.local/bin/homelab-bao"
+[[ -z $LAN_PREFIX || $LAN_PREFIX == @* ]] && { echo "pi-design: FAIL not installed, run tools/penpot/install.sh" >&2; exit 1; }
+[[ -x $bao_tool ]] || { echo "pi-design: FAIL helper not installed or not executable" >&2; exit 1; }
+# host and prefix go in as arguments, never into the code text; prints nothing
+python3 -I -c '
+import socket, sys
+try:
+    r = socket.getaddrinfo(sys.argv[1], 443, socket.AF_UNSPEC, socket.SOCK_STREAM)
+except OSError:
+    sys.exit(1)
+sys.exit(0 if r and all(a[0] == socket.AF_INET and a[4][0].startswith(sys.argv[2]) for a in r) else 1)
+' "$PENPOT_HOST" "$LAN_PREFIX" >/dev/null 2>&1 || { echo "pi-design: FAIL $PENPOT_HOST does not resolve into the configured prefix" >&2; exit 1; }
+"$bao_tool" status >/dev/null 2>&1 || "$bao_tool" login >&2 || { echo "pi-design: FAIL login did not complete" >&2; exit 1; }
+exec "$bao_tool" run penpot-mcp -- "$HOME/.pi/agent/bin/pi" "$@"

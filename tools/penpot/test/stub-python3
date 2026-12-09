@@ -1,0 +1,29 @@
+# Body of a fake python3 for the launcher test (the test puts a shebang of the real python3 in front of it): answers getaddrinfo from
+# $HOME/fake-dns.json, a list like ["v4 192.0.2.10", "v6 2001:db8::10"] or the string "gaierror", logs the host argument, then runs the
+# launcher's `-c` code unchanged. Called as: python3 -I -c <code> <host> <prefix>
+import json, os, socket, sys
+
+assert sys.argv[1:3] == ["-I", "-c"], sys.argv[1:3]
+code, host, prefix = sys.argv[3:6]
+assert host not in code
+with open(os.path.join(os.environ["HOME"], "fake-python.log"), "a") as f:
+    f.write("host=" + host + "\n")
+answers = json.load(open(os.path.join(os.environ["HOME"], "fake-dns.json")))
+
+
+def fake(name, port, family=0, type=0, *a, **k):
+    if answers == "gaierror":
+        raise socket.gaierror(-2, "stub")
+    out = []
+    for item in answers:
+        kind, addr = item.split()
+        if kind == "v4":
+            out.append((socket.AF_INET, socket.SOCK_STREAM, 6, "", (addr, port)))
+        else:
+            out.append((socket.AF_INET6, socket.SOCK_STREAM, 6, "", (addr, port, 0, 0)))
+    return out
+
+
+socket.getaddrinfo = fake
+sys.argv = ["-c", host, prefix]
+exec(compile(code, "<string>", "exec"))
