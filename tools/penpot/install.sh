@@ -26,9 +26,9 @@ trap 'fail "unexpected error"' ERR
 # one EXIT trap: clean up, and never leave without a FAIL line when the exit code is not 0
 on_exit() {
   local code=$?
-  [[ -z $scratch ]] || rm -rf "$scratch"
-  [[ -z $cur ]] || rm -f "$cur"
-  [[ $code == 0 || $failed == 1 ]] || echo "FAIL unexpected exit" >&3
+  [[ $code == 0 || $failed == 1 ]] || echo "FAIL unexpected exit" >&3 || true
+  [[ -z $scratch ]] || rm -rf "$scratch" || true
+  [[ -z $cur ]] || rm -f "$cur" || true
 }
 trap on_exit EXIT
 sha12() { { shasum -a 256 "$1" || sha256sum "$1"; } | cut -c1-12; }
