@@ -8,7 +8,7 @@ Writes <frames-dir>/<board-id>.png (mode 0600). Prints one status line per board
 Optional: PENPOT_EXPORT_TRIES (1..5, default 5), PENPOT_EXPORT_TIMEOUT (seconds, 1..600, default 180).
 The file must be open and connected ("Connect here") in Penpot while this runs.
 """
-import base64, json, os, re, sys, tempfile, time, urllib.error, urllib.request
+import base64, http.client, json, os, re, sys, tempfile, time, urllib.error, urllib.request
 
 URL = "https://penpot.chill-town.de/mcp/stream"  # the tests replace this module constant in-process; nothing else does
 BACKOFF = 2  # seconds times the attempt number between attempts
@@ -113,7 +113,7 @@ def main(argv):
             mcp.call("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                     "clientInfo": {"name": "penpot-export", "version": "1"}})
             mcp.notify("notifications/initialized")
-        except (RuntimeError, ValueError, KeyError, TypeError, AttributeError, OSError) as e:
+        except (RuntimeError, ValueError, KeyError, TypeError, AttributeError, OSError, http.client.HTTPException) as e:
             print(f"FAIL initialize {type(e).__name__}")
             return 1
         for bid in ids:
@@ -134,11 +134,11 @@ def main(argv):
                             print(f"ok {bid}.png bytes={len(data)} attempt={attempt}")
                             ok += 1
                             break
+                except (RecursionError, ValueError, KeyError, TypeError, AttributeError):  # RecursionError is a RuntimeError: first
+                    err = "bad response"
                 except RuntimeError:
                     err = "rpc error"
-                except (ValueError, KeyError, TypeError, AttributeError):
-                    err = "bad response"
-                except (TimeoutError, urllib.error.URLError, OSError) as e:
+                except (TimeoutError, urllib.error.URLError, OSError, http.client.HTTPException) as e:
                     err = type(e).__name__
                 if attempt < TRIES:
                     time.sleep(BACKOFF * attempt)

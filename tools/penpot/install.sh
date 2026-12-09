@@ -9,15 +9,20 @@
 # Gates before the first write: clean tree with HEAD equal to origin/main (no fetch), no target and no scratch directory inside the
 # checkout. Output: labels and 12-hex sha256 only, never a path or the prefix.
 #   PLAN install <label> old=<sha12|none> new=<sha12>   what would change (all that --dry-run prints)
-#   OK install <label> old=<sha12|none> new=<sha12>     replaced; the old file is kept as ~/.local/state/penpot-tools/<label>.<UTC>
-#   OK same <label>                                     already identical, untouched
+#   PLAN keep <label>                                   (--dry-run) content, file type and mode already as wanted
+#   OK install <label> old=<sha12|none> new=<sha12>     replaced; the old file is kept as ~/.local/state/penpot-tools/<label>.<UTC>.<suffix>
+#   OK same <label>                                     already as wanted (same content, a regular file, the right mode), untouched
 #   FAIL <reason> [<label>]
 # Each file is replaced atomically, the set is not: a failure at file k leaves files 1..k-1 replaced (their OK lines and backups
 # exist) and the rest untouched. Rollback: copy each backup of this run back over its target; remove targets whose line said old=none.
 set -euo pipefail
 
-fail() { echo "FAIL $*" >&2; exit 1; }
-sha12() { { shasum -a 256 "$1" 2>/dev/null || sha256sum "$1"; } | cut -c1-12; }
+# raw tool messages could carry a path: stderr goes to /dev/null, only our own lines go to fd 3
+exec 3>&2 2>/dev/null
+fail() { echo "FAIL $*" >&3; exit 1; }
+trap 'fail "unexpected error"' ERR
+sha12() { { shasum -a 256 "$1" || sha256sum "$1"; } | cut -c1-12; }
+mode() { stat -c %a "$1" || stat -f %Lp "$1"; }
 
 dry=0
 case ${1:-} in
@@ -54,7 +59,7 @@ modes=(700 700 700 600)
 rp() {
   local p=$1 rest=""
   while [[ ! -e $p ]]; do
-    [[ ! -L $p ]] || return 1
+    [[ ! -L $p && ${p##*/} != .. ]] || return 1
     rest="/${p##*/}$rest"
     p=${p%/*}
     [[ -n $p ]] || p=/
@@ -81,7 +86,6 @@ umask 077
 scratch=$(mktemp -d "$tmpbase/penpot-install.XXXXXX")
 cur=""
 trap 'rm -rf "$scratch"; [[ -z $cur ]] || rm -f "$cur"' EXIT
-trap 'fail "unexpected error"' ERR
 sed "s/@LAN_PREFIX@/$prefix/" "$here/pi-design" > "$scratch/pi-design"
 [[ $(grep -c '@[A-Z_]*@' "$scratch/pi-design" || true) == 0 ]] || fail "render left a placeholder"
 srcs[1]=$scratch/pi-design
@@ -92,8 +96,8 @@ for i in "${!labels[@]}"; do
   new=$(sha12 "${srcs[$i]}")
   old=none
   [[ ! -e ${dsts[$i]} ]] || old=$(sha12 "${dsts[$i]}")
-  if [[ $old == "$new" ]]; then
-    echo "OK same ${labels[$i]}"
+  if [[ $old == "$new" && -f ${dsts[$i]} && ! -L ${dsts[$i]} && $(mode "${dsts[$i]}") == "${modes[$i]}" ]]; then
+    if [[ $dry == 1 ]]; then echo "PLAN keep ${labels[$i]}"; else echo "OK same ${labels[$i]}"; fi
   else
     echo "PLAN install ${labels[$i]} old=$old new=$new"
     todo+=("$i")
@@ -110,8 +114,9 @@ for i in ${todo[@]+"${todo[@]}"}; do
     old=$(sha12 "$dst")
     mkdir -p "$state"
     chmod 700 "$state"
-    cp "$dst" "$state/$l.$stamp"
-    chmod 600 "$state/$l.$stamp"
+    # a new exclusive file: never an existing name, never written through a link
+    bk=$(mktemp "$state/$l.$stamp.XXXXXX")
+    cat "$dst" > "$bk"
   fi
   mkdir -p "$(dirname "$dst")"
   cur=$(mktemp "$(dirname "$dst")/.penpot-install.XXXXXX")
