@@ -21,32 +21,9 @@ spec:
         app.kubernetes.io/part-of: penpot
     spec:
       automountServiceAccountToken: false
-      # Placement: nodes with the label homelab.io/penpot=true (link not wifi, host not pi4-1); pod affinity on part-of=penpot keeps the pods on one node.
-      tolerations:
-        - key: homelab.io/pi
-          operator: Equal
-          value: "true"
-          effect: NoSchedule
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: homelab.io/penpot
-                    operator: In
-                    values: ["true"]
-                  - key: homelab.io/link
-                    operator: NotIn
-                    values: [wifi]
-                  - key: kubernetes.io/hostname
-                    operator: NotIn
-                    values: [pi4-1]
-        podAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: kubernetes.io/hostname
-              labelSelector:
-                matchLabels:
-                  app.kubernetes.io/part-of: penpot
+      # Placement: pinned to the amd64 node k3s-agent-1; the database volume stays on its own node.
+      nodeSelector:
+        kubernetes.io/hostname: k3s-agent-1
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
@@ -96,10 +73,10 @@ spec:
             failureThreshold: 5
           resources:
             requests:
-              cpu: 50m
-              memory: 192Mi
-            limits:
+              cpu: 500m
               memory: 1Gi
+            limits:
+              memory: 1536Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
