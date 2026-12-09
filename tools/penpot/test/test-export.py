@@ -7,11 +7,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.machinery import SourceFileLoader
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_loader = SourceFileLoader("penpot_export", os.path.join(os.path.dirname(HERE), "penpot-export"))
-_spec = importlib.util.spec_from_loader("penpot_export", _loader)
-mod = importlib.util.module_from_spec(_spec)
-_loader.exec_module(mod)
-mod.BACKOFF = 0
+
+
+def load():
+    """A fresh copy of the exporter (its opener is built at import); the test constants are set on it."""
+    loader = SourceFileLoader("penpot_export", os.path.join(os.path.dirname(HERE), "penpot-export"))
+    spec = importlib.util.spec_from_loader("penpot_export", loader)
+    assert spec is not None
+    m = importlib.util.module_from_spec(spec)
+    loader.exec_module(m)
+    setattr(m, "BACKOFF", 0)
+    return m
+
+
+mod = load()
 KEY = "canary-key-" + "q" * 16  # built here, no literal that looks like a credential
 PNG = b"\x89PNG\r\n\x1a\n"
 fails = 0
@@ -47,7 +56,7 @@ S = State()
 
 
 class Fake(BaseHTTPRequestHandler):
-    def log_message(self, *a):
+    def log_message(self, format, *args):
         pass
 
     def reply(self, code, body=b"", ctype="application/json", headers=()):
@@ -99,6 +108,16 @@ class Fake(BaseHTTPRequestHandler):
         if S.mode == "503once" and S.n503 == 0:
             S.n503 = 1
             return self.reply(503)
+        if S.mode == "cut" and bid == "bad":  # promises 1000 bytes, sends a few, closes
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            self.wfile.write(b'event: message\ndata: {"jsonrpc":')
+            self.close_connection = True
+            return
+        if S.mode == "deep":
+            return self.reply(200, b"[" * 100000 + b"]" * 100000)
         if S.mode == "iserror":
             return self.rpc(msg, {"isError": True, "content": [{"type": "text", "text": "x"}]})
         if S.mode == "rpcerror":
@@ -112,7 +131,7 @@ class Fake(BaseHTTPRequestHandler):
 
 
 class Proxy(BaseHTTPRequestHandler):
-    def log_message(self, *a):
+    def log_message(self, format, *args):
         pass
 
     def handle_one(self):
@@ -132,7 +151,8 @@ def serve(handler):
 
 srv, psrv = serve(Fake), serve(Proxy)
 PORT, PPORT = srv.server_address[1], psrv.server_address[1]
-mod.URL = f"http://127.0.0.1:{PORT}/mcp"
+URL = f"http://127.0.0.1:{PORT}/mcp"
+setattr(mod, "URL", URL)
 tmp = tempfile.mkdtemp(prefix="test-export.", dir=os.environ.get("TMPDIR") or None)
 
 
@@ -205,6 +225,19 @@ rc, out = run(d, ["bx"])
 outputs.append(out)
 check(rc == 0 and "attempt=2" in out, "503 then OK: attempt=2")
 
+# ---- a body cut short, and a body nested too deep: a fixed reason, no traceback, the next board still goes, the session is closed
+S.reset("cut")
+d = frames("cut")
+rc, out = run(d, ["bad", "good"])
+outputs.append(out)
+check(rc == 1 and "FAIL bad IncompleteRead" in out and "ok good.png" in out and "Traceback" not in out and S.deletes == 1
+      and os.path.exists(os.path.join(d, "good.png")) and not os.path.exists(os.path.join(d, "bad.png")),
+      "body cut short: FAIL with the type name, no traceback, the other board exported, DELETE sent")
+S.reset("deep")
+rc, out = run(frames("deep"), ["bx"])
+outputs.append(out)
+check(rc == 1 and "FAIL bx bad response" in out and "Traceback" not in out and S.deletes == 1, "a deeply nested body: bad response, no traceback")
+
 # ---- redirect: control with the default opener, then the exporter
 S.reset()
 urllib.request.build_opener().open(urllib.request.Request(f"http://127.0.0.1:{PORT}/r302", b"{}", method="POST")).read()
@@ -225,6 +258,8 @@ except Exception:
     pass
 check(S.proxy >= 1, "control: a default opener uses the proxy of the environment")
 S.reset()
+mod = load()  # built with the proxy variables set: only its own opener keeps the proxy out
+setattr(mod, "URL", URL)
 d = frames("proxy")
 rc, out = run(d, ["b1"])
 outputs.append(out)

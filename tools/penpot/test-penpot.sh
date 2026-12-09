@@ -43,19 +43,23 @@ sys.exit(subprocess.run(sys.argv[4 + n:], env=env).returncode)
 ' "$home" "$tmp" "${#named[@]}" ${named[@]+"${named[@]}"} "$@"
 }
 fresh() { rm -rf "$t/h" "$t/tmp"; mkdir -p "$t/h" "$t/tmp"; }
-gitc() { git -C "$t/repo" -c user.name=t -c user.email=t${AT}example.invalid "$@"; }
+# every fixture git call ignores the user's and the system's configuration, runs no hook and signs nothing
+gitc() {
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 command git -C "$t/repo" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
+    -c user.name=t -c user.email=t${AT}example.invalid "$@"
+}
 mkrepo() {
   rm -rf "$t/repo"
   mkdir -p "$t/repo/tools/penpot" "$t/repo/tools/bao"
   cp "$HERE/penpot-export" "$HERE/pi-design" "$HERE/install.sh" "$HERE/penpot-export.ts" "$t/repo/tools/penpot/"
   cp "$HERE/../bao/homelab-bao" "$t/repo/tools/bao/"
-  git -C "$t/repo" init -q -b main
-  git -C "$t/repo" add tools
+  gitc init -q -b main
+  gitc add tools
   gitc commit -q -m fixture
-  git -C "$t/repo" update-ref refs/remotes/origin/main HEAD
+  gitc update-ref refs/remotes/origin/main HEAD
 }
 files() { find "$t/h" | wc -l | tr -d ' '; }
-mode() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 alloutput=""
 inst() { # inst [NAME=value ...] -- args: run the fixture's install.sh, output in $out, code in $rc
   rc=0
@@ -76,7 +80,7 @@ rm "$t/repo/untracked"
 gitc commit -q --allow-empty -m extra
 inst $P -- "${INSTALL[@]}"
 [[ $rc != 0 && $out == *'FAIL source not clean main'* && $(files) == "$before" ]] && ok "install: HEAD != origin/main refused, nothing written" || bad "install head: rc=$rc $out"
-git -C "$t/repo" update-ref refs/remotes/origin/main HEAD
+gitc update-ref refs/remotes/origin/main HEAD
 for v in "" "PI_DESIGN_LAN_PREFIX=192.0.2" "PI_DESIGN_LAN_PREFIX=abc." "PI_DESIGN_LAN_PREFIX=300.1." "PI_DESIGN_LAN_PREFIX=1.2.3.4."; do
   inst ${v:+"$v"} -- "${INSTALL[@]}"
   [[ $rc != 0 && $out == *FAIL* && $(files) == "$before" ]] && ok "install: prefix '${v#*=}' refused, nothing written" || bad "install prefix '$v': rc=$rc $out"
@@ -91,13 +95,15 @@ inst $P -- "${INSTALL[@]}"
 [[ $rc != 0 && $out == *'inside checkout'* && -z $(ls -A "$t/repo/x") ]] && ok "install: backup dir inside the checkout refused" || bad "install state link: rc=$rc $out"
 rm "$t/h/.local/state"
 inst $P "TMPDIR=$t/repo" -- "${INSTALL[@]}"
-[[ $rc != 0 && $out == *'FAIL scratch inside checkout'* && -z $(git -C "$t/repo" status --porcelain) ]] && ok "install: scratch inside the checkout refused, tree still clean" || bad "install scratch: rc=$rc $out"
+[[ $rc != 0 && $out == *'FAIL scratch inside checkout'* && -z $(gitc status --porcelain) ]] && ok "install: scratch inside the checkout refused, tree still clean" || bad "install scratch: rc=$rc $out"
 
 # ---- install: dry run, real run, same, changed
 fresh
 before=$(files)
 inst $P -- "${INSTALL[@]}" --dry-run
-[[ $rc == 0 && $(grep -c '^PLAN install ' <<<"$out") == 4 && $(files) == "$before" && -z $(ls -A "$t/tmp") ]] && ok "install --dry-run: 4 PLAN lines, nothing written, scratch removed" || bad "install dry-run: rc=$rc $out"
+[[ $rc == 0 && $(grep -c '^PLAN install ' <<<"$out") == 4 && $(grep -vc '^PLAN ' <<<"$out") == 0 && $(files) == "$before" && -z $(ls -A "$t/tmp") ]] && ok "install --dry-run: 4 PLAN lines only, nothing written, scratch removed" || bad "install dry-run: rc=$rc $out"
+inst $P "PI_CODING_AGENT_DIR=$t/h/nope/../../repo/x" -- "${INSTALL[@]}"
+[[ $rc != 0 && $out == *'FAIL target unresolvable'* && $(files) == "$before" ]] && ok "install: a .. component in a missing target path refused, nothing written" || bad "install dotdot: rc=$rc $out"
 inst $P -- "${INSTALL[@]}"
 B=$t/h/.local/bin
 X=$t/h/.pi/agent/extensions/penpot-export.ts
@@ -106,11 +112,33 @@ cmp -s "$B/penpot-export" "$t/repo/tools/penpot/penpot-export" && cmp -s "$B/hom
 [[ $(grep -c '@[A-Z_]*@' "$B/pi-design" || true) == 0 && $(grep -c "^LAN_PREFIX='192.0.2.'" "$B/pi-design" || true) == 1 ]] && ok "install: the launcher is rendered, no placeholder left" || bad "install render"
 inst $P -- "${INSTALL[@]}"
 [[ $rc == 0 && $(grep -c '^OK same ' <<<"$out") == 4 && ! -e $t/h/.local/state ]] && ok "install: second run 4x OK same, no backup" || bad "install same: rc=$rc $out"
+inst $P -- "${INSTALL[@]}" --dry-run
+[[ $rc == 0 && $(grep -c '^PLAN keep ' <<<"$out") == 4 && $(grep -vc '^PLAN ' <<<"$out") == 0 ]] && ok "install --dry-run: unchanged targets print PLAN keep" || bad "install dry-run keep: rc=$rc $out"
+chmod 755 "$B/pi-design"
+inst $P -- "${INSTALL[@]}"
+[[ $rc == 0 && $(grep -c '^OK same ' <<<"$out") == 3 && $(grep -c '^OK install pi-design ' <<<"$out") == 1 && $(mode "$B/pi-design") == 700 ]] \
+  && ok "install: equal content with a wrong mode is replaced with the right mode" || bad "install mode: rc=$rc $out"
+rm -rf "$t/h/.local/state"
 echo "# changed" >> "$B/penpot-export"
 inst $P -- "${INSTALL[@]}"
 bk=$(find "$t/h/.local/state/penpot-tools" -type f | wc -l | tr -d ' ')
 [[ $rc == 0 && $bk == 1 && $(grep -c '^OK install penpot-export old=' <<<"$out") == 1 && $(mode "$t/h/.local/state/penpot-tools") == 700 \
   && $(mode "$(find "$t/h/.local/state/penpot-tools" -type f)") == 600 ]] && ok "install: a changed target is backed up (0600 in a 0700 dir) and replaced" || bad "install changed: rc=$rc bk=$bk $out"
+# two installs in the same second keep both backups; a planted link at a backup name is not followed (the stub date fixes the stamp)
+mkdir -p "$t/fakebin"
+printf '#!/bin/sh\necho 20000101T000000Z\n' > "$t/fakebin/date"
+chmod 755 "$t/fakebin/date"
+FP=PATH=$t/fakebin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+echo "# one" >> "$B/penpot-export"
+inst $P "$FP" -- "${INSTALL[@]}"
+echo "# two" >> "$B/penpot-export"
+inst $P "$FP" -- "${INSTALL[@]}"
+[[ $(find "$t/h/.local/state/penpot-tools" -name 'penpot-export.20000101T000000Z.*' | wc -l | tr -d ' ') == 2 ]] && ok "install: two installs in the same second keep both backups" || bad "install same-second backups: $out"
+printf keep > "$t/victim"
+ln -s "$t/victim" "$t/h/.local/state/penpot-tools/homelab-bao.20000101T000000Z"
+echo "# three" >> "$B/homelab-bao"
+inst $P "$FP" -- "${INSTALL[@]}"
+[[ $rc == 0 && $(cat "$t/victim") == keep && $(find "$t/h/.local/state/penpot-tools" -name 'homelab-bao.20000101T000000Z.*' | wc -l | tr -d ' ') == 1 ]] && ok "install: a planted link at a backup name is not followed" || bad "install backup link: rc=$rc $out"
 [[ $(grep -c '192\.0\.2\|/' <<<"$alloutput" || true) == 0 && $alloutput != *"$t"* ]] && ok "install: no output line holds the prefix or a path" || bad "install output has a value or a path"
 
 # ---- launcher, installed copy in the temporary home, stub helper, fake resolver
