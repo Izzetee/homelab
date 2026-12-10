@@ -511,9 +511,9 @@ e_otherns() { exc_es exc.yaml other/exc-key; sed -i.bak 's/namespace: demo/names
 rule_case exc-other-namespace 'FAIL externalsecret apps/tools/demo/exc.yaml scope' e_otherns
 e_widen() { printf 'apps/tools/demo/exc3.yaml platform/cloudflare-dns\n' >>"$CL/tools/door/exceptions.txt"; exc_es exc3.yaml platform/cloudflare-dns; }
 rule_case exc-widened-by-branch 'FAIL externalsecret apps/tools/demo/exc3.yaml scope' e_widen
-# the real list: four lines, the two agentgateway and juraticker files and their two keys, nothing else
+# the real list: the agentgateway and juraticker files with their two keys, plus the agentgateway files with the PiPiMink client key, in file order
 real=$(grep -vE '^[[:space:]]*(#|$)' "$ROOT/tools/door/exceptions.txt")
-[[ $(wc -l <<<"$real" | tr -d ' ') == 4 ]] && ! grep -qvE '^apps/tools/(agentgateway|juraticker)/(external-secrets|kustomization)\.yaml (juraticker/app-config|agentgateway/virtual-keys)$' <<<"$real" && ok "the real exception list: exactly the four known files with their two keys" || bad "real exception list: $real"
+[[ $real == $'apps/tools/agentgateway/external-secrets.yaml juraticker/app-config\napps/tools/agentgateway/kustomization.yaml juraticker/app-config\napps/tools/juraticker/external-secrets.yaml agentgateway/virtual-keys\napps/tools/juraticker/kustomization.yaml agentgateway/virtual-keys\napps/tools/agentgateway/external-secrets.yaml apps/pipimink/agentgateway\napps/tools/agentgateway/kustomization.yaml apps/pipimink/agentgateway' ]] && ok "the real exception list: exactly the six known lines" || bad "real exception list: $real"
 a_skill() { put .agents/skills/x/SKILL.md "Open the panel at $A1 and the other at $A2."; }
 rule_case addr-skill 'FAIL text .agents/skills/x/SKILL.md address' a_skill
 a_msg() { put docs/note.md 'plain'; }
@@ -905,9 +905,9 @@ reset_stubs
 add_pr 60 m-oo-route
 dm 60 m-oo-route --user-go "$GOOO #60 @ $(cl rev-parse m-oo-route)"
 [[ $rc == 0 && $out == *'OK merge 60'* ]] && ok "a listed part under a GO record naming the PR: merged" || bad "owner-only go: rc=$rc $out"
-# the real list: penpot's routes, entry kinds, Services, network policies, flags and OIDC settings, nothing else
+# the real list: penpot's and pipimink's routes, entry kinds, Services, network policies, flags and OIDC settings, nothing else
 real=$(grep -vE '^[[:space:]]*(#|$)' "$ROOT/tools/door/owner-only.txt")
-[[ $real == $'penpot kind:*Route\npenpot kind:Ingress\npenpot kind:Gateway\npenpot kind:Service\npenpot kind:*NetworkPolicy\npenpot env:PENPOT_FLAGS\npenpot env:PENPOT_OIDC_*\npenpot env:*JAVA*\npenpot env:JVM*' ]] && ok "the real owner-only list: exactly penpot's nine rules" || bad "real owner-only list: $real"
+[[ $real == $'penpot kind:*Route\npenpot kind:Ingress\npenpot kind:Gateway\npenpot kind:Service\npenpot kind:*NetworkPolicy\npenpot env:PENPOT_FLAGS\npenpot env:PENPOT_OIDC_*\npenpot env:*JAVA*\npenpot env:JVM*\npipimink kind:*Route\npipimink kind:Ingress\npipimink kind:Gateway\npipimink kind:Service\npipimink kind:*NetworkPolicy\npipimink env:OAUTH_*\npipimink env:REQUIRE_AUTH_FOR_CHAT\npipimink env:CONFIG_READONLY\npipimink env:PROVIDERS_FILE' ]] && ok "the real owner-only list: exactly penpot's nine and pipimink's nine rules" || bad "real owner-only list: $real"
 mkbranch m-secret
 c_otherapp
 commit "A cross-app secret inside the allowed directory"

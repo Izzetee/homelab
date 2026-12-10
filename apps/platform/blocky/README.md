@@ -14,7 +14,7 @@ there is no state to back up.
 
 Blocky answers in this order, and the first step that matches wins:
 
-1. custom records (`customDNS`): everything below `lan.chill-town.de` is answered with the gateway address, also without the internet;
+1. custom records (`customDNS`): everything below `lan.chill-town.de` is answered with the gateway address, also without the internet; `penpot.chill-town.de` is an alias (CNAME) of `lan.chill-town.de` and gets the same address;
 2. blocking (deny and allow lists of the client's groups): a blocked name gets `0.0.0.0` for 1 minute;
 3. cache (with prefetching of often asked names, per pod);
 4. conditional zones (`conditional`): the zones `local` (it holds `poecki.local`), `vault.poecki.de` and the reverse zone `1.168.192.in-addr.arpa` go
@@ -33,7 +33,7 @@ Blocky answers in this order, and the first step that matches wins:
 ## Deny lists
 
 `blocking.denylists` maps a group name to a list of sources: a URL, a file, or an inline block. Group `ads` holds the block lists of the previous
-resolver (37 URLs); group `adblockoff` holds no entry (see Per-client groups); group `canary` holds one inline name that exists nowhere and is
+resolver (36 URLs); group `adblockoff` holds no entry (see Per-client groups); group `canary` holds one inline name that exists nowhere and is
 always blocked.
 
 - Add a list: put its URL under a group, **and add the list's host as an exact name** (`matchName`) to the `toFQDNs` rule of

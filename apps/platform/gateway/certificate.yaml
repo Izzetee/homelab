@@ -10,3 +10,16 @@ spec:
     name: letsencrypt
   dnsNames:
     - "*.lan.chill-town.de"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: penpot
+  namespace: gateway
+spec:
+  secretName: penpot-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt
+  dnsNames:
+    - penpot.chill-town.de

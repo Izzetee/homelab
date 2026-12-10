@@ -65,3 +65,20 @@ spec:
     - name: redis
       port: 6379
       targetPort: redis
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: penpot-mcp
+  namespace: penpot
+  labels:
+    app.kubernetes.io/name: penpot-mcp
+    app.kubernetes.io/part-of: penpot
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: penpot-mcp
+  ports:
+    - name: http
+      port: 8401
+      targetPort: http

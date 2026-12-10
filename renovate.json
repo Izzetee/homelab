@@ -120,9 +120,20 @@
       "enabled": false
     },
     {
+      "description": "The Authentik image: its registry gives no release timestamp, so it has no release age check of its own; it stays in the authentik group and is merged only together with the chart",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["ghcr.io/goauthentik/server"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "description": "PostgreSQL operand images stay on major 18 until the CloudNativePG operator and Authentik list 19 as supported; lifted by the change that upgrades to 19",
       "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
       "allowedVersions": "/^18\\./"
+    },
+    {
+      "description": "Penpot images move together (frontend, backend, exporter, MCP server): one pull request per Penpot version",
+      "matchPackageNames": ["docker.io/penpotapp/**"],
+      "groupName": "penpot"
     },
     {
       "description": "Dummy image of a CI self-test, not a dependency",
@@ -224,10 +235,10 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "Automatic merge: the same CI tool images (patch and minor; a major waits for its approval and is merged by hand), after ci-ok, Saturday daytime",
+      "description": "Automatic merge: the CI tool images of the workflow (patch and minor; a major waits for its approval and is merged by hand), after ci-ok, Saturday daytime; yamllint keeps the release age (its registry gives a release time)",
       "matchDatasources": ["docker"],
       "matchFileNames": [".github/workflows/ci.yml"],
-      "matchDepNames": ["ghcr.io/zizmorcore/zizmor", "ghcr.io/renovatebot/renovate", "ghcr.io/opentofu/opentofu", "ghcr.io/ansible/community-ansible-dev-tools"],
+      "matchDepNames": ["ghcr.io/zizmorcore/zizmor", "ghcr.io/renovatebot/renovate", "ghcr.io/opentofu/opentofu", "ghcr.io/ansible/community-ansible-dev-tools", "pipelinecomponents/yamllint"],
       "matchUpdateTypes": ["patch", "minor"],
       "automerge": true,
       "schedule": ["* 0-17 * * 6"],

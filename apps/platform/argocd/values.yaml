@@ -1,15 +1,18 @@
 # ArgoCD for the K3s cluster (chart argo-cd, pinned in the Application and in ansible/roles/argocd-bootstrap).
 # The bootstrap playbook and ArgoCD itself install the same chart version with this file.
-# Images are pinned by digest through the tag value (the chart renders <repository>:<tag>).
+# Images are pinned by digest through the tag value (the chart renders <repository>:<tag>); the repository lines (the
+# chart defaults) let Renovate's helm-values manager read both pins.
 global:
   image:
-    tag: v3.6.1@sha256:296e3d74f449b2ce45265613fcb68c18ed7366488360c8ea32f5f2a93d2e5c54
+    repository: quay.io/argoproj/argocd
+    tag: v3.6.4@sha256:49f36ec5292e8009ef43e6404bdc123d59c0d52f992f9a6c9ec85e011a735121
 crds:
   install: true
   keep: true
 redis:
   image:
-    tag: 8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763
+    repository: ecr-public.aws.com/docker/library/redis
+    tag: 8.6.8-alpine@sha256:91c71f9ea78fa3fe268ff832a985c48e592244f707993773f8b3e1b244ac1137
   resources:
     requests:
       cpu: 20m

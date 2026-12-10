@@ -12,3 +12,12 @@ penpot env:PENPOT_FLAGS
 penpot env:PENPOT_OIDC_*
 penpot env:*JAVA*
 penpot env:JVM*
+pipimink kind:*Route
+pipimink kind:Ingress
+pipimink kind:Gateway
+pipimink kind:Service
+pipimink kind:*NetworkPolicy
+pipimink env:OAUTH_*
+pipimink env:REQUIRE_AUTH_FOR_CHAT
+pipimink env:CONFIG_READONLY
+pipimink env:PROVIDERS_FILE

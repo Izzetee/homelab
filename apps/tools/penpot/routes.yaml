@@ -1,4 +1,6 @@
-# The public name: the DNS opt-in, the `tunnel` listener, an X-Forwarded-Proto filter and no request timeout.
+# The public name: the DNS opt-in, the `tunnel` listener, an X-Forwarded-Proto filter and no request timeout. The `/mcp` paths have no backend here.
+# The rule without a backend (500) also takes other spellings of `/mcp` (repeated or encoded slashes, encoded letters, dot segments)
+# and every request with a `userToken` query parameter; Cilium orders regex before prefix rules and, on equal prefixes, query matches first.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -14,6 +16,73 @@ spec:
   hostnames:
     - penpot.chill-town.de
   rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /mcp
+        - path:
+            type: RegularExpression
+            value: '^((/|%2[fF])+(m|%6[dD])(c|%63)(p|%70)|.*(/|%2[fF])(\.|%2[eE])+)((/|%2[fF]).*)?$'
+        - path:
+            type: PathPrefix
+            value: /
+          queryParams:
+            - type: RegularExpression
+              name: userToken
+              value: .*
+    - timeouts:
+        request: 0s
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: X-Forwarded-Proto
+                value: https
+      backendRefs:
+        - name: penpot-frontend
+          port: 8080
+---
+# The same name on the `penpot` listener of the LAN gateway: the two MCP paths go to the MCP pod, everything else to the frontend.
+# A rule without a backend answers 500 on the other `/mcp` paths, their other spellings and any other request with a `userToken` query parameter.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: penpot-lan
+  namespace: penpot
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: penpot
+  hostnames:
+    - penpot.chill-town.de
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp/stream
+        - path:
+            type: Exact
+            value: /mcp/ws
+      timeouts:
+        request: 0s
+      backendRefs:
+        - name: penpot-mcp
+          port: 8401
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /mcp
+        - path:
+            type: RegularExpression
+            value: '^((/|%2[fF])+(m|%6[dD])(c|%63)(p|%70)|.*(/|%2[fF])(\.|%2[eE])+)((/|%2[fF]).*)?$'
+        - path:
+            type: PathPrefix
+            value: /
+          queryParams:
+            - type: RegularExpression
+              name: userToken
+              value: .*
     - timeouts:
         request: 0s
       filters:

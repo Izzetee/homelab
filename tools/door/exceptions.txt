@@ -5,3 +5,5 @@ apps/tools/agentgateway/external-secrets.yaml juraticker/app-config
 apps/tools/agentgateway/kustomization.yaml juraticker/app-config
 apps/tools/juraticker/external-secrets.yaml agentgateway/virtual-keys
 apps/tools/juraticker/kustomization.yaml agentgateway/virtual-keys
+apps/tools/agentgateway/external-secrets.yaml apps/pipimink/agentgateway
+apps/tools/agentgateway/kustomization.yaml apps/pipimink/agentgateway

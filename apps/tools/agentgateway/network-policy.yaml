@@ -43,6 +43,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: open-webui
             app.kubernetes.io/name: open-webui
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: pipimink
+            app.kubernetes.io/name: pipimink
       toPorts:
         - ports:
             - port: "4000"

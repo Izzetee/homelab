@@ -74,6 +74,15 @@ llm:
             - foundry/*
             - copilot/*
             - lmstudio/*
+        - keyHash: $AGW_HASH_PIPIMINK
+          metadata:
+            client: pipimink
+          allowedModels:
+            - foundry/*
+            - copilot/claude-*
+            - copilot/gpt-3*
+            - copilot/gpt-4*
+            - lmstudio/*
     localRateLimit:
       - type: requests
         maxTokens: 60
