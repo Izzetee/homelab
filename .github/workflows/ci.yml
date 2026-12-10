@@ -61,7 +61,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: yamllint
-        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/code" -w /code pipelinecomponents/yamllint:0.35.27@sha256:f7f7b4f8824839e33690a880dbe20944128b0dc9c55522a0b92a29b3a905cecf yamllint -c .yamllint.yaml .
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/code" -w /code pipelinecomponents/yamllint:0.35.31@sha256:644191058411517e83dc0618c734a668dda774e1e4f9bc08e46a8893743910b1 yamllint -c .yamllint.yaml .
       - name: actionlint
         run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
       - name: zizmor
