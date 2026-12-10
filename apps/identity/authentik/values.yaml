@@ -8,8 +8,8 @@
 global:
   image:
     repository: ghcr.io/goauthentik/server
-    tag: 2026.8.7
-    digest: sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7
+    tag: 2026.11.0
+    digest: sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
   # the NFS export of the media volume lists the three virtual machine nodes, which are the amd64 ones
   nodeSelector:
     kubernetes.io/arch: amd64
@@ -49,6 +49,9 @@ authentik:
   enabled: true
   error_reporting:
     enabled: false
+  # from this release the instance needs a base URL to start; read only while the setting is empty
+  web:
+    base_url: https://auth.chill-town.de
   postgresql:
     host: authentik-db18-rw
     name: authentik
