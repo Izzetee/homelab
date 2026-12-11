@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrate
-          image: ghcr.io/izzetee/pipimink:v0.8.1@sha256:a5b094c8a4ff865e07c786022b4d5b1fdfff6295fbab9ca38a3c22b1ae8f4a27
+          image: ghcr.io/izzetee/pipimink:v0.8.2@sha256:78d99b651ad622c217fa35668279a5367aa402596fc8f6e289fef5e9b9ac69bc
           # the image has no entrypoint, only a default command
           command: ["/app/pipimink", "migrate"]
           env:
