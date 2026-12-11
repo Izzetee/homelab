@@ -2,7 +2,7 @@
 image:
   registry: docker.io
   repository: aquasec/trivy-operator
-  tag: 0.36.1@sha256:05191a514247ae644dd5cc71306a94f44faff0a6a3fa817235911b911ecebcb9
+  tag: 0.37.0@sha256:4dfe61ed257069e865b695f4bf9b7a03c858507aa14a281358902c7716048a46
 nodeCollector:
   tag: 0.3.1@sha256:f4702ce4667388f0219d6248d623a7e816231c2d4561d6af01c3ae053e524025
 excludeNamespaces: trivy-system,hl-probe
