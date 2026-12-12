@@ -1,4 +1,4 @@
-# NFS share of the cluster on the NAS. The export lists the three VM nodes only, so a pod that mounts it must run on one
+# NFS share of the cluster on the NAS. The export lists the VM nodes only, so a pod that mounts it must run on one
 # of them. NFSv4.0 with hard mounts; the volume and its data outlive the claim.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass

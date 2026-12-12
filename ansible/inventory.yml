@@ -18,6 +18,8 @@ all:
               ansible_host: 192.168.1.82
             k3s-agent-2:
               ansible_host: 192.168.1.83
+            k3s-agent-3:
+              ansible_host: 192.168.1.85
           children:
             # Raspberry Pi agents (arm64, Ubuntu on SD cards), tainted so that only workloads that tolerate it run there
             pi:

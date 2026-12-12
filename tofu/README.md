@@ -24,6 +24,7 @@ Rules:
 |---|---|---|---|
 | `proxmox` | 4 | 30 GiB | about 55 GiB |
 | `proxmox2` | 12 | 62 GiB | about 794 GiB |
+| `proxmox3` | 20 | 31 GiB | about 338 GiB |
 
 Rules the operator's apply wrapper and report check before a resize:
 

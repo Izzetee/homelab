@@ -3,7 +3,7 @@ locals {
   image_volume = "poecki-vault-2:import/ubuntu-26.04-server-cloudimg-amd64-20261016.qcow2"
 
   # One row per cluster node. The same rows (without `enabled`) are kept in the operator's node
-  # file, and the apply wrapper refuses a plan that differs from it. All three nodes are enabled;
+  # file, and the apply wrapper refuses a plan that differs from it. All nodes are enabled;
   # an agent's memory is the host headroom left after the other guests (at least 6 GiB).
   # Sizes follow the measured peaks (no VM below twice its peak). A disk only grows; memory and cores of a running
   # VM change after its next power cycle (see ../../README.md, Capacity).
@@ -34,6 +34,15 @@ locals {
       memory_mib  = 24576
       disk_gb     = 48
       mac_address = "BC:24:11:05:53:26"
+    }
+    "k3s-agent-3" = {
+      enabled     = true
+      vm_id       = 223
+      node_name   = "proxmox3"
+      cores       = 8
+      memory_mib  = 16384
+      disk_gb     = 100
+      mac_address = "BC:24:11:B6:CC:86"
     }
   }
 }
