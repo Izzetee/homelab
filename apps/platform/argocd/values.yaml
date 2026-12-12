@@ -12,7 +12,7 @@ crds:
 redis:
   image:
     repository: ecr-public.aws.com/docker/library/redis
-    tag: 8.6.8-alpine@sha256:91c71f9ea78fa3fe268ff832a985c48e592244f707993773f8b3e1b244ac1137
+    tag: 8.12.2-alpine@sha256:1393c3a0ca1888254b6129002eec13320610ba7ca96932c8681d2ecf0cfd4740
   resources:
     requests:
       cpu: 20m
