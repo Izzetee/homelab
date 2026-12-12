@@ -69,7 +69,7 @@ jobs:
       - name: Workflow hygiene
         run: ci/check-workflows.sh
       - name: Renovate config
-        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo --entrypoint renovate-config-validator ghcr.io/renovatebot/renovate:45.15.3@sha256:f4c70585410bf5dde200c00985dd518991257dad21d55e455e071269a0fbe726 --strict renovate.json
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo --entrypoint renovate-config-validator ghcr.io/renovatebot/renovate:45.28.4@sha256:6d50c3e54981395e83463ca5b2156f3ee17bb10c84dbfb71cb96110f26db7c01 --strict renovate.json
       - name: Newest-release self-test
         run: ci/check-newest-selftest.sh
       - name: Newest releases of new dependencies
