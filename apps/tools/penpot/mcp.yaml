@@ -33,7 +33,7 @@ spec:
       containers:
         # No probes: the kubelet cannot reach a loopback port; the proxy probes check its listening socket (the path itself is checked after rollout).
         - name: mcp
-          image: docker.io/penpotapp/mcp:2.19.5@sha256:ae43eb4069aa198511827761293c94854a11cd098afe5c090aac369209b159dd
+          image: docker.io/penpotapp/mcp:2.20.0@sha256:b47fb79fb8db9c2a15a4be6325a758f9d0c0ea6683967c73229266ba37b75f55
           env:
             - name: PENPOT_MCP_SERVER_HOST
               value: "127.0.0.1"
