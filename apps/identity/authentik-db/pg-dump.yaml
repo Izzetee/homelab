@@ -73,7 +73,7 @@ spec:
                   # a failed run removes the files of its own stamp only, so a partial dump never counts as a set
                   ok=0
                   trap '[ "$ok" = 1 ] || rm -f "$out/authentik-$stamp.dump" "$out/authentik-$stamp.dump.sha256"' EXIT
-                  pg_dump -Fc -h authentik-db18-r -U authentik -d authentik -f "$out/authentik-$stamp.dump"
+                  pg_dump -Fc -h authentik-db18-r -U authentik -d authentik_restored -f "$out/authentik-$stamp.dump"
                   (cd "$out" && sha256sum "authentik-$stamp.dump" >"authentik-$stamp.dump.sha256")
                   ok=1
                   printf %s "authentik-$stamp" >/dev/termination-log
