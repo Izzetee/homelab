@@ -171,7 +171,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: api-server
-          image: docker.io/dependencytrack/apiserver:5.2.2@sha256:cd5bed12ff30fd36980dbee2d6c3b177c37b99c63b60f5a5b15fbca0b31d0f38
+          image: docker.io/dependencytrack/apiserver:5.2.3@sha256:d676e488cd25b4d4fc20c0354521ae0a647778da2c8bb81482b8959c32474535
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
