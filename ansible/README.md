@@ -23,6 +23,8 @@ The agents are in their own inventory group, so the first `k3s-cluster` run is l
 `homelab.io/node-class=pi` and the taint `homelab.io/pi=true:NoSchedule` (`pi4-4` also carries `homelab.io/link=wifi`; `pi4-3` and `pi4-5` carry `homelab.io/penpot=true`, set in their host variables),
 and run with their own `--limit <host>`; the arm64 K3s binary has its own pinned checksum.
 
+The server node carries the soft taint `homelab.io/control-plane=true:PreferNoSchedule` (last play of `k3s-cluster.yml`, `k3s_server_soft_taint` in `group_vars/server.yml`; K3s applies a configured taint only at registration): new pods prefer the agents, no toleration is needed.
+
 K3s upgrade: `node-prep` stops while `node_prep_cri_apparmor_k3s_version` differs from `k3s_version`. Compare `contrib/apparmor/template.go` of the new
 containerd (`k3s-io/containerd`, tag of the new K3s) with `roles/node-prep/templates/cri-containerd.apparmor.d.j2`, re-render the file and move the pin; once
 the containerd of K3s carries the stacked-peer rules itself (containerd pull request 14487), remove the template, the task, the handler and the variables. That does not touch the nodes: the installed profile file and the loaded profile stay
