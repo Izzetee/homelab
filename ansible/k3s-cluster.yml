@@ -224,3 +224,57 @@
       loop: "{{ k3s_cluster_user_kubeconfig.results }}"
       loop_control:
         label: "{{ item.item }}"
+
+# K3s applies `node-taint` only when a node registers (a config line would neither taint the registered server nor be
+# worth a K3s restart), so the soft taint is set on the registered node here. It only lowers the score of the server for
+# new pods: DaemonSets and pods bound to its node-local volumes still run there, no toleration is needed.
+# `k3s_server_soft_taint: false` removes it. Check mode previews the change with a server-side dry run and writes nothing.
+- name: Keep the server's soft taint
+  hosts: server
+  become: true
+  gather_facts: false
+  vars:
+    k3s_server_taint_key: homelab.io/control-plane
+    k3s_server_taint_wanted: homelab.io/control-plane=true:PreferNoSchedule
+  tasks:
+    - name: Read the taints of the node
+      ansible.builtin.command:
+        argv:
+          - k3s
+          - kubectl
+          - get
+          - node
+          - "{{ inventory_hostname }}"
+          - --output
+          - 'jsonpath={range .spec.taints[*]}{.key}={.value}:{.effect}{"\n"}{end}'
+      register: k3s_server_taints
+      changed_when: false
+      check_mode: false
+
+    - name: Compare the taints of the key with the wanted one
+      ansible.builtin.set_fact:
+        k3s_server_taint_current: "{{ k3s_server_taints.stdout_lines | select('match', '^' ~ (k3s_server_taint_key | regex_escape) ~ '=') | list }}"
+        k3s_server_taint_wanted_lines: "{{ [k3s_server_taint_wanted] if k3s_server_soft_taint | bool else [] }}"
+
+    # one command per argument: a removal (`<key>-` drops the key with every effect) and an addition do not mix in one call
+    - name: Arguments that bring the taint to the wanted state
+      ansible.builtin.set_fact:
+        k3s_server_taint_args: >-
+          {{ ([k3s_server_taint_key ~ '-'] if k3s_server_taint_current | length > 0 else [])
+             + k3s_server_taint_wanted_lines }}
+      when: k3s_server_taint_current != k3s_server_taint_wanted_lines
+
+    - name: Set the taint on the node
+      ansible.builtin.command:
+        argv: [k3s, kubectl, taint, node, "{{ inventory_hostname }}", "{{ item }}"]
+      loop: "{{ k3s_server_taint_args | default([]) }}"
+      when: k3s_server_taint_current != k3s_server_taint_wanted_lines
+      changed_when: true
+
+    - name: Preview the taint change (server-side dry run)
+      ansible.builtin.command:
+        argv: [k3s, kubectl, taint, node, "{{ inventory_hostname }}", "{{ item }}", --dry-run=server]
+      loop: "{{ k3s_server_taint_args | default([]) }}"
+      when: ansible_check_mode and k3s_server_taint_current != k3s_server_taint_wanted_lines
+      check_mode: false
+      changed_when: true

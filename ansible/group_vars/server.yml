@@ -2,3 +2,6 @@
 # the collection writes exactly this content to /etc/rancher/k3s/config.yaml (to_nice_yaml of the merged dict)
 k3s_config_content: "{{ server_config_yaml | from_yaml | to_nice_yaml }}"
 k3s_unit: k3s
+
+# the soft taint homelab.io/control-plane=true:PreferNoSchedule on the server node; false removes it (play "Keep the server's soft taint" in k3s-cluster.yml)
+k3s_server_soft_taint: true
