@@ -23,9 +23,9 @@ spec:
         app.kubernetes.io/part-of: penpot
     spec:
       automountServiceAccountToken: false
-      # Placement: pinned to the amd64 node k3s-agent-1; the database volume stays on its own node.
+      # Placement: pinned to the amd64 node k3s-agent-3; the database volume stays on its own node.
       nodeSelector:
-        kubernetes.io/hostname: k3s-agent-1
+        kubernetes.io/hostname: k3s-agent-3
       securityContext:
         runAsNonRoot: true
         seccompProfile:
