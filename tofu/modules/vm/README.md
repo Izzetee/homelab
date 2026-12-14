@@ -6,7 +6,8 @@ Contract of the VM module:
   the fixed resource pool `k3s`. The pool is not a variable.
 - The system disk is imported (`import_from`) onto `local-lvm` and has `backup = false`; there is
   no `clone`, `hostpci` or `usb` block. Cloud-init is native (user `k3smig`, the public key from a
-  variable, DHCP); the guest agent is off because the image has none.
+  variable, DHCP); the guest agent is on and OpenTofu does not wait for the addresses it reports. The switch
+  stays pending in Proxmox until the VM's next power cycle.
 - Refuses at plan time (resource preconditions) VMID 100, any VMID outside 220-229, the name
   `homeassistantos` in any case, a malformed MAC or import volume. It never manages a guest
   outside the pool.

@@ -49,6 +49,80 @@
     - {name: fs.inotify.max_user_instances, value: "512"}
     - {name: fs.inotify.max_user_watches, value: "524288"}
 
+# k3s-ansible writes these two keys to /etc/sysctl.conf, which Ubuntu 26.04 no longer reads at boot (systemd-sysctl reads the
+# sysctl.d directories only).
+- name: Keep IP forwarding on across reboots
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "1"
+    sysctl_file: /etc/sysctl.d/90-k3s-forwarding.conf
+    state: present
+    reload: true
+  loop:
+    - net.ipv4.ip_forward
+    - net.ipv6.conf.all.forwarding
+
+- name: VMs only, the guest agent configuration directory
+  ansible.builtin.file:
+    path: /etc/qemu
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: "'pi' not in group_names"
+  register: node_prep_qga_dir
+
+# Calls the host does not use stay off. Written before the package so the agent starts with it.
+# shortcut: no restart handler (the file exists before the agent first starts), add one when the file changes later.
+- name: VMs only, the guest agent configuration (exec, file, password and SSH key calls off)
+  ansible.builtin.copy:
+    dest: /etc/qemu/qemu-ga.conf
+    content: |
+      [general]
+      block-rpcs=guest-exec,guest-exec-status,guest-file-open,guest-file-close,guest-file-read,guest-file-write,guest-file-seek,guest-file-flush,guest-set-user-password,guest-ssh-get-authorized-keys,guest-ssh-add-authorized-keys,guest-ssh-remove-authorized-keys
+    owner: root
+    group: root
+    mode: "0644"
+  when: "'pi' not in group_names and not (ansible_check_mode and node_prep_qga_dir is changed)"
+  register: node_prep_qga_conf
+
+- name: VMs only, the guest agent package
+  ansible.builtin.apt:
+    name: qemu-guest-agent
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: "'pi' not in group_names"
+  register: node_prep_qga
+
+# Reports a change until the VM was power-cycled with the agent switched on in its hardware.
+- name: VMs only, the guest agent virtio port
+  ansible.builtin.stat:
+    path: /dev/virtio-ports/org.qemu.guest_agent.0
+  when: "'pi' not in group_names"
+  register: node_prep_qga_port
+  changed_when: not node_prep_qga_port.stat.exists
+
+# In check mode an agent that is not installed yet counts as changed.
+- name: VMs only, the guest agent running once its port exists
+  ansible.builtin.systemd_service:
+    name: qemu-guest-agent
+    state: started
+  when:
+    - "'pi' not in group_names"
+    - node_prep_qga_port.stat.exists
+    - not (ansible_check_mode and node_prep_qga is changed)
+
+- name: VMs only, the guest agent configuration parses and blocks the calls
+  ansible.builtin.command: qemu-ga -c /etc/qemu/qemu-ga.conf -D
+  check_mode: false
+  changed_when: false
+  register: node_prep_qga_dump
+  failed_when: node_prep_qga_dump.rc != 0 or 'block-rpcs=' not in node_prep_qga_dump.stdout
+  when:
+    - "'pi' not in group_names"
+    - not (ansible_check_mode and (node_prep_qga_dir is changed or node_prep_qga_conf is changed or node_prep_qga is changed))
+
 - name: Stop when the container AppArmor profile was rendered for another K3s version
   ansible.builtin.assert:
     that: node_prep_cri_apparmor_k3s_version == k3s_version

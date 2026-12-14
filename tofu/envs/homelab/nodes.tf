@@ -31,7 +31,7 @@ locals {
       vm_id       = 222
       node_name   = "proxmox"
       cores       = 4
-      memory_mib  = 24576
+      memory_mib  = 16384
       disk_gb     = 48
       mac_address = "BC:24:11:05:53:26"
     }
