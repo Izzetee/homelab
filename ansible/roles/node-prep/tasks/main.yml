@@ -49,9 +49,8 @@
     - {name: fs.inotify.max_user_instances, value: "512"}
     - {name: fs.inotify.max_user_watches, value: "524288"}
 
-# k3s-ansible writes these two keys to /etc/sysctl.conf, which Ubuntu 26.04 no longer reads at boot (systemd-sysctl reads the
-# sysctl.d directories only).
-- name: Keep IP forwarding on across reboots
+# k3s-ansible writes these two keys to /etc/sysctl.conf; systemd-sysctl reads /etc/sysctl.d, not /etc/sysctl.conf.
+- name: IP forwarding settings in sysctl.d
   ansible.posix.sysctl:
     name: "{{ item }}"
     value: "1"
