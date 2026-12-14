@@ -16,7 +16,7 @@ resource "proxmox_virtual_environment_vm" "this" {
   scsi_hardware = "virtio-scsi-single"
   boot_order    = ["scsi0"]
 
-  # destroy stops the guest (no guest agent) and leaves backup jobs alone; updates never reboot
+  # destroy stops the guest (a hard stop) and leaves backup jobs alone; updates never reboot
   # the guest on their own
   stop_on_destroy     = true
   purge_on_destroy    = false
@@ -26,9 +26,13 @@ resource "proxmox_virtual_environment_vm" "this" {
     type = "l26"
   }
 
-  # the disk image has no guest agent
+  # the guest agent is installed by the node configuration; the switch is pending until the next power cycle.
+  # Nothing reads the addresses it reports, so a refresh never waits for the agent.
   agent {
-    enabled = false
+    enabled = true
+    wait_for_ip {
+      disabled = true
+    }
   }
 
   cpu {

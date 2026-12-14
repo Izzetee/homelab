@@ -36,6 +36,6 @@ Rules the operator's apply wrapper and report check before a resize:
   <!-- shortcut: the 90 % rule is read from the report, not enforced in code; upgrade when a pool is shared by several VMs -->
 
 How a resize runs: change the row in `envs/homelab/nodes.tf` and the operator's node file, plan, apply. A disk only
-grows (never shrinks) and is then grown inside the guest while it runs. Memory and cores of a running VM have no
+grows (never shrinks) and is then grown inside the guest while it runs. Memory, cores and the guest agent switch of a running VM have no
 hotplug: Proxmox keeps them pending until the VM is power-cycled, so each node is cordoned, drained, rebooted through
 Proxmox and uncordoned, one node at a time, with the pending memory re-checked against the host first.
