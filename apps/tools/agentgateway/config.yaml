@@ -316,6 +316,11 @@ llm:
         reference: copilot
       params:
         model: gpt-6.2-sol
+    - name: copilot/gpt-6.3-astra
+      provider:
+        reference: copilot
+      params:
+        model: gpt-6.3-astra
     - name: copilot/mai-code-1.1-flash
       provider:
         reference: copilot
