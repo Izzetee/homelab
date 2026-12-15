@@ -1,7 +1,7 @@
 # CloudNativePG operator (chart cloudnative-pg, pinned in the Application). Image pinned by digest. No database
 # cluster is defined in this repository; applications bring their own `Cluster`.
 image:
-  tag: 1.30.1@sha256:923c267ec29636db3bee20f993d0ec4973fa22998e1adad37da79e4d32b5bc07
+  tag: 1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
 crds:
   create: true
 resources:
