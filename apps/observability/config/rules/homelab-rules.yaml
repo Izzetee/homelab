@@ -247,3 +247,58 @@ spec:
             severity: critical
           annotations:
             summary: 'Bastion pull {{ or $labels.profile "(none reported)" }} has no success for more than 13 hours'
+    # SMART of the disks of the hosts outside the cluster (no namespace label: the ScrapeConfig `hosts`), from the textfile collector of
+    # the host's node exporter: the Debian package prometheus-node-exporter-collectors runs nvme_metrics.py (NVMe, file nvme.prom) and
+    # smartmon.sh (SATA, file smartmon.prom) from its 15-minute timers. A new media error is a rise within 24 hours, so a count a
+    # disk already had stays quiet; NVMe counts are keyed by serial number because NVMe device names can swap between boots. NVMe health
+    # is the NVMe critical warning: smartmon.sh of that package reports health 0 for NVMe after one failed smartctl call. SmartFailed
+    # waits for two failed runs in a row.
+    - name: homelab-disks
+      rules:
+        # Last value above the lowest of 24 hours: a drop (2 -> 1) and a gap stay quiet, unlike increase(), which reads a drop as a reset.
+        # The serial is aggregated away in the alert.
+        # shortcut: SATA counts are keyed by device path, which can swap on a host with several SATA disks; key them by serial like NVMe then.
+        - alert: HomelabDiskMediaErrorsIncreased
+          expr: |
+            max by (instance, model) (
+              last_over_time((max by (instance, model, serial) (nvme_media_errors_total * on (instance, device) group_left (model, serial) nvme_device_info))[1d:5m])
+              - min_over_time((max by (instance, model, serial) (nvme_media_errors_total * on (instance, device) group_left (model, serial) nvme_device_info))[1d:5m])
+            ) > 0
+            or
+            (
+              last_over_time({__name__=~"smartmon_(reallocated_sector_ct|reported_uncorrect)_raw_value"}[1d])
+              - min_over_time({__name__=~"smartmon_(reallocated_sector_ct|reported_uncorrect)_raw_value"}[1d])
+            ) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Disk {{ or $labels.model $labels.disk }} of {{ $labels.instance }} reports new media errors (within 24 hours)"
+        - alert: HomelabDiskWearHigh
+          expr: nvme_percentage_used_ratio >= 0.8
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "NVMe disk {{ $labels.device }} of {{ $labels.instance }} has used {{ $value | humanizePercentage }} of its rated endurance"
+        # A failed run followed by a missed run keeps the failed value until HomelabDiskSmartDataMissing reports the stale file.
+        - alert: HomelabDiskSmartFailed
+          expr: |
+            nvme_critical_warning > 0
+            or
+            smartmon_device_smart_healthy{type!="nvme"} == 0
+          for: 20m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Disk {{ or $labels.device $labels.disk }} of {{ $labels.instance }} fails its SMART health check"
+        # Every NVMe disk of these hosts has SMART series, and no SMART file is older than 1 hour (a stopped timer keeps the old file).
+        - alert: HomelabDiskSmartDataMissing
+          expr: |
+            (max by (instance, device) (node_disk_info{namespace="",device=~"nvme[0-9]+n[0-9]+"}) unless on (instance, device) nvme_percentage_used_ratio)
+            or
+            (time() - node_textfile_mtime_seconds{namespace="",file=~".*/(nvme|smartmon)\\.prom"} > 3600)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "SMART data of {{ $labels.instance }} ({{ or $labels.device $labels.file }}) is missing or older than 1 hour"
