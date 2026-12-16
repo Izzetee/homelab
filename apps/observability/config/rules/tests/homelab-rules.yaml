@@ -880,3 +880,188 @@ tests:
         exp_alerts:
           - exp_labels: {severity: critical}
             exp_annotations: {summary: "Bastion pull (none reported) has no success for more than 13 hours"}
+  # media errors: a count that exists from the first sample on stays quiet, any rise fires for 24 hours, a drop stays quiet
+  - name: disk media errors known count
+    interval: 1m
+    input_series:
+      - series: 'nvme_media_errors_total{instance="h1",device="nvme0n1"}'
+        values: '1x180'
+      - series: 'nvme_device_info{instance="h1",device="nvme0n1",model="m1",serial="s1",firmware="f1"}'
+        values: '1x180'
+    alert_rule_test:
+      - eval_time: 150m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts: []
+  - name: disk media errors increase
+    interval: 1m
+    input_series:
+      - series: 'nvme_media_errors_total{instance="h1",device="nvme0n1"}'
+        values: '1x60 2x120'
+      - series: 'nvme_device_info{instance="h1",device="nvme0n1",model="m1",serial="s1",firmware="f1"}'
+        values: '1x180'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: h1, model: m1}
+            exp_annotations: {summary: "Disk m1 of h1 reports new media errors (within 24 hours)"}
+  - name: disk media errors device names swap
+    interval: 1m
+    input_series:
+      - series: 'nvme_media_errors_total{instance="h1",device="nvme0n1"}'
+        values: '1x60 0x120'
+      - series: 'nvme_media_errors_total{instance="h1",device="nvme1n1"}'
+        values: '0x60 1x120'
+      - series: 'nvme_device_info{instance="h1",device="nvme0n1",model="m1",serial="s1",firmware="f1"}'
+        values: '1x60 stale'
+      - series: 'nvme_device_info{instance="h1",device="nvme1n1",model="m2",serial="s2",firmware="f2"}'
+        values: '1x60 stale'
+      - series: 'nvme_device_info{instance="h1",device="nvme0n1",model="m2",serial="s2",firmware="f2"}'
+        values: '_x61 1x119'
+      - series: 'nvme_device_info{instance="h1",device="nvme1n1",model="m1",serial="s1",firmware="f1"}'
+        values: '_x61 1x119'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts: []
+      - eval_time: 150m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts: []
+  - name: disk media errors count drops
+    interval: 1m
+    input_series:
+      - series: 'nvme_media_errors_total{instance="h1",device="nvme0n1"}'
+        values: '2x60 1x120'
+      - series: 'nvme_device_info{instance="h1",device="nvme0n1",model="m1",serial="s1",firmware="f1"}'
+        values: '1x180'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts: []
+  - name: disk media errors scrape gap
+    interval: 1m
+    input_series:
+      - series: 'nvme_media_errors_total{instance="h1",device="nvme0n1"}'
+        values: '1x30 _x30 1x120'
+      - series: 'nvme_device_info{instance="h1",device="nvme0n1",model="m1",serial="s1",firmware="f1"}'
+        values: '1x30 _x30 1x120'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts: []
+  - name: disk media errors sata reallocated sectors
+    interval: 1m
+    input_series:
+      - series: 'smartmon_reallocated_sector_ct_raw_value{instance="h1",disk="/dev/sda",type="sat",smart_id="5"}'
+        values: '0x60 8x120'
+      - series: 'smartmon_reported_uncorrect_raw_value{instance="h1",disk="/dev/sda",type="sat",smart_id="187"}'
+        values: '3x60 2x120'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: HomelabDiskMediaErrorsIncreased
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: h1, disk: /dev/sda, type: sat, smart_id: "5"}
+            exp_annotations: {summary: "Disk /dev/sda of h1 reports new media errors (within 24 hours)"}
+  # wear (NVMe percentage used, 1.0 = the rated endurance)
+  - name: disk wear high
+    interval: 1m
+    input_series:
+      - series: 'nvme_percentage_used_ratio{instance="h1",device="nvme0n1"}'
+        values: '0.85x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HomelabDiskWearHigh
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: HomelabDiskWearHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: h1, device: nvme0n1}
+            exp_annotations: {summary: "NVMe disk nvme0n1 of h1 has used 85% of its rated endurance"}
+  - name: disk wear normal
+    interval: 1m
+    input_series:
+      - series: 'nvme_percentage_used_ratio{instance="h1",device="nvme0n1"}'
+        values: '0.2x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: HomelabDiskWearHigh
+        exp_alerts: []
+  # health: NVMe critical warning or a failed SATA self-assessment over two runs in a row; the NVMe health of smartmon.sh is ignored
+  - name: disk smart failed
+    interval: 1m
+    input_series:
+      - series: 'nvme_critical_warning{instance="h1",device="nvme0n1"}'
+        values: '0x10 4x60'
+      - series: 'smartmon_device_smart_healthy{instance="h1",disk="/dev/sda",type="sat"}'
+        values: '1x10 0x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HomelabDiskSmartFailed
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: HomelabDiskSmartFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: h1, device: nvme0n1}
+            exp_annotations: {summary: "Disk nvme0n1 of h1 fails its SMART health check"}
+          - exp_labels: {severity: critical, instance: h1, disk: /dev/sda, type: sat}
+            exp_annotations: {summary: "Disk /dev/sda of h1 fails its SMART health check"}
+  - name: disk smart one failed run
+    interval: 1m
+    input_series:
+      - series: 'smartmon_device_smart_healthy{instance="h1",disk="/dev/sda",type="sat"}'
+        values: '1x10 0x15 1x60'
+      - series: 'smartmon_device_smart_healthy{instance="h1",disk="/dev/nvme0",type="nvme"}'
+        values: '0x80'
+      - series: 'nvme_critical_warning{instance="h1",device="nvme0n1"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 24m
+        alertname: HomelabDiskSmartFailed
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: HomelabDiskSmartFailed
+        exp_alerts: []
+  # SMART data: every NVMe disk of a host outside the cluster has series, no SMART file is older than 1 hour
+  - name: disk smart data missing
+    interval: 1m
+    input_series:
+      - series: 'node_disk_info{instance="h1",device="nvme0n1",model="m1",serial="s1"}'
+        values: '1x120'
+      - series: 'node_textfile_mtime_seconds{instance="h2",file="/textfile/smartmon.prom"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HomelabDiskSmartDataMissing
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: HomelabDiskSmartDataMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: h1, device: nvme0n1}
+            exp_annotations: {summary: "SMART data of h1 (nvme0n1) is missing or older than 1 hour"}
+          - exp_labels: {severity: warning, instance: h2, file: /textfile/smartmon.prom}
+            exp_annotations: {summary: "SMART data of h2 (/textfile/smartmon.prom) is missing or older than 1 hour"}
+  - name: disk smart data present
+    interval: 1m
+    input_series:
+      - series: 'node_disk_info{instance="h1",device="nvme0n1"}'
+        values: '1x120'
+      - series: 'nvme_percentage_used_ratio{instance="h1",device="nvme0n1"}'
+        values: '0.2x120'
+      - series: 'node_textfile_mtime_seconds{instance="h1",file="/textfile/nvme.prom"}'
+        values: '0+60x120'
+      - series: 'node_disk_info{instance="h2",device="sda"}'
+        values: '1x120'
+      - series: 'node_textfile_mtime_seconds{instance="h2",file="/textfile/apt.prom"}'
+        values: '0x120'
+      - series: 'node_disk_info{instance="n1",device="nvme0n1",namespace="node-exporter"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: HomelabDiskSmartDataMissing
+        exp_alerts: []
