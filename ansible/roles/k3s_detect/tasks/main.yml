@@ -1,9 +1,12 @@
 ---
-# Decides whether the K3s role of the collection has to run on a node. The collection's roles restart K3s on every
-# run and skip their config and install steps in check mode, so a dry-run showed nothing and an unchanged apply restarted
-# the server. This role writes the configuration itself (visible as a changed task in check mode), compares the installed
+# Decides whether the K3s role of the collection has to run on a node. The collection's roles skip their config and
+# install steps in check mode, so a dry-run would show nothing; since 1.3.0 they restart K3s only when a fingerprint of
+# the binary, the unit, the environment file, config.yaml or registries.yaml differs from the state file they keep. This
+# role writes the configuration itself (visible as a changed task in check mode), compares the installed
 # K3s version and, on an agent, whether the unit's environment file holds the token (the token goes to grep on stdin, never
-# into an argument), and sets k3s_run. Nothing here prints a value.
+# into an argument), and sets k3s_run. When k3s_run is true it removes the collection's state file, so the collection
+# restarts K3s for every reason this role decided on (the token drop-in and psa.yaml are not in its fingerprint).
+# Nothing here prints a value.
 # Variables: k3s_version, k3s_config_content, k3s_config_dir, k3s_detect_forced (a change made earlier in the run),
 # k3s_detect_token_file and token (agents only), k3s_unit, k3s_marker_existed (role k3s_marker: a restart an earlier run
 # left pending).
@@ -61,6 +64,13 @@
          or (k3s_marker_existed | default(false) | bool)
          or k3s_detect_active.rc != 0
          or (k3s_detect_token.rc | default(0)) != 0 }}
+
+- name: Let the collection restart K3s when this role decided on a run
+  ansible.builtin.file:
+    path: "{{ k3s_config_dir }}/k3s-ansible-restart.state"
+    state: absent
+  when: k3s_run | bool and not ansible_check_mode
+  changed_when: false # bookkeeping: it must not turn an unchanged run into a changed one
 
 - name: Report what the collection's role will do
   ansible.builtin.debug:
