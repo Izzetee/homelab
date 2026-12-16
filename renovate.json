@@ -59,6 +59,16 @@
         "repository: (?<depName>[a-z0-9][a-z0-9./_-]*)\\n\\s+tag: (?<currentValue>[A-Za-z0-9_][A-Za-z0-9._-]*)\\n\\s+digest: (?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The Tempo image: the chart reads it from tempo.tag (repository docker.io/grafana/tempo, the chart default), a key the helm-values manager does not read",
+      "managerFilePatterns": ["/^apps/observability/tempo/values\\.yaml$/"],
+      "matchStrings": [
+        "tempo:\\n  tag: \"(?<currentValue>[A-Za-z0-9_][A-Za-z0-9._-]*)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "depNameTemplate": "docker.io/grafana/tempo",
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -244,6 +254,13 @@
       "schedule": ["* 0-17 * * 6"],
       "automergeSchedule": ["* 6-17 * * 6"],
       "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "description": "Images whose releases come without a timestamp (Quay and ECR Public give none; the Tempo image has more Docker Hub tags than the timestamp lookup reads): a release without one counts as old enough, so their pull requests are created and rebased; they are merged by hand only, after a check of the upstream release date; keeps its place after every automatic rule",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["quay.io/**", "ecr-public.aws.com/**", "public.ecr.aws/**", "docker.io/grafana/tempo"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "automerge": false
     },
     {
       "description": "A current value that is not a full SemVer (floating tag, 8-alpine, latest) never merges by itself; this rule comes after every automatic rule and wins",
