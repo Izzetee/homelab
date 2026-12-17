@@ -510,7 +510,7 @@ data:
                 "uid": "prometheus"
               },
               "expr": "vault_raft_storage_follower_last_heartbeat_ms{job=\"openbao-internal\"}",
-              "legendFormat": "{{pod}}",
+              "legendFormat": "{{peer_id}}",
               "refId": "A"
             }
           ]
