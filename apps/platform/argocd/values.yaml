@@ -65,18 +65,34 @@ configs:
     policy.default: ""
     policy.csv: |
       g, authentik Admins, role:admin
+# metrics Services and their ServiceMonitors; the monitors sit in `monitoring`, the namespace Prometheus reads
 server:
   resources:
     requests:
       cpu: 50m
       memory: 128Mi
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      namespace: monitoring
 repoServer:
   resources:
     requests:
       cpu: 50m
       memory: 128Mi
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      namespace: monitoring
 controller:
   resources:
     requests:
       cpu: 100m
       memory: 256Mi
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      namespace: monitoring

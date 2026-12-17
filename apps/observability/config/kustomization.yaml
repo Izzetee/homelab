@@ -24,6 +24,7 @@ resources:
   - dashboards/agentgateway.yaml
   - dashboards/dns.yaml
   - dashboards/dns-queries.yaml
+  - dashboards/argocd.yaml
   - dashboards/hosts.yaml
   - dashboards/host-detail.yaml
   - dashboards/vulnerabilities.yaml
