@@ -14,6 +14,7 @@ resources:
   - rules/homelab-dns.yaml
   - rules/homelab-vulnerabilities.yaml
   - dashboards/homelab-overview.yaml
+  - dashboards/certificates.yaml
   - dashboards/nas.yaml
   - dashboards/home-assistant.yaml
   - dashboards/object-storage.yaml
