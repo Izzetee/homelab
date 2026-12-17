@@ -8,6 +8,7 @@ resources:
   - signal-canary.yaml
   - rules/homelab-rules.yaml
   - rules/homelab-secret-store.yaml
+  - dashboards/openbao.yaml
   - rules/homelab-nas-ha.yaml
   - rules/homelab-object-storage.yaml
   - rules/homelab-agentgateway.yaml
