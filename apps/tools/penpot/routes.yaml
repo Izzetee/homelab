@@ -30,6 +30,19 @@ spec:
             - type: RegularExpression
               name: userToken
               value: .*
+        # MCP OAuth paths of the backend (also encoded and repeated-slash spellings)
+        - path:
+            type: PathPrefix
+            value: /api/mcp
+        - path:
+            type: RegularExpression
+            value: '^.*(/|%2[fF])(a|%61)(p|%70)(i|%69)(/|%2[fF])+(m|%6[dD])(c|%63)(p|%70)((/|%2[fF]).*)?$'
+        - path:
+            type: PathPrefix
+            value: /.well-known/oauth-authorization-server
+        - path:
+            type: PathPrefix
+            value: /.well-known/oauth-protected-resource
     - timeouts:
         request: 0s
       filters:
@@ -83,6 +96,19 @@ spec:
             - type: RegularExpression
               name: userToken
               value: .*
+        # MCP OAuth paths of the backend (also encoded and repeated-slash spellings)
+        - path:
+            type: PathPrefix
+            value: /api/mcp
+        - path:
+            type: RegularExpression
+            value: '^.*(/|%2[fF])(a|%61)(p|%70)(i|%69)(/|%2[fF])+(m|%6[dD])(c|%63)(p|%70)((/|%2[fF]).*)?$'
+        - path:
+            type: PathPrefix
+            value: /.well-known/oauth-authorization-server
+        - path:
+            type: PathPrefix
+            value: /.well-known/oauth-protected-resource
     - timeouts:
         request: 0s
       filters:
