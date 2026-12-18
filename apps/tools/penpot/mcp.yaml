@@ -1,6 +1,5 @@
-# Penpot's MCP server (multi-user) with an nginx proxy in one pod. The server listens on the pod's loopback only (HTTP 4401, plugin
-# socket 4402). The proxy on 8401 accepts /mcp/stream only with a well-formed Authorization: Bearer header and forwards that header to
-# the server; see mcp-proxy.conf. The server logs at level warn and the proxy keeps no access log.
+# Penpot's MCP server (multi-user). It listens on the pod address: HTTP on 4401, plugin socket on 4402. The gateway route `penpot-lan`
+# sends /mcp/stream (only with a well-formed Authorization: Bearer header, rewritten to /mcp) and /mcp/ws here. The server logs at level warn.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,16 +30,30 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        # No probes: the kubelet cannot reach a loopback port; the proxy probes check its listening socket (the path itself is checked after rollout).
+        # The probes check the listening socket of the HTTP port (the path itself is checked after rollout).
         - name: mcp
           image: docker.io/penpotapp/mcp:2.20.0@sha256:b47fb79fb8db9c2a15a4be6325a758f9d0c0ea6683967c73229266ba37b75f55
           env:
             - name: PENPOT_MCP_SERVER_HOST
-              value: "127.0.0.1"
+              value: "0.0.0.0"
             - name: PENPOT_MCP_LOG_LEVEL
               value: "warn"
             - name: HOME
               value: /tmp
+          ports:
+            - name: http
+              containerPort: 4401
+            - name: ws
+              containerPort: 4402
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            failureThreshold: 5
           resources:
             requests:
               cpu: 20m
@@ -58,46 +71,6 @@ spec:
           volumeMounts:
             - name: mcp-tmp
               mountPath: /tmp
-        - name: proxy
-          image: docker.io/nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
-          command: ["nginx", "-e", "stderr", "-c", "/etc/nginx-mcp/nginx.conf", "-g", "daemon off;"]
-          ports:
-            - name: http
-              containerPort: 8401
-          readinessProbe:
-            tcpSocket:
-              port: http
-            periodSeconds: 10
-          livenessProbe:
-            tcpSocket:
-              port: http
-            periodSeconds: 30
-            failureThreshold: 5
-          resources:
-            requests:
-              cpu: 5m
-              memory: 16Mi
-            limits:
-              memory: 64Mi
-          securityContext:
-            runAsUser: 101
-            runAsGroup: 101
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-          volumeMounts:
-            - name: proxy-config
-              mountPath: /etc/nginx-mcp
-              readOnly: true
-            - name: proxy-tmp
-              mountPath: /tmp
       volumes:
         - name: mcp-tmp
           emptyDir: {}
-        - name: proxy-tmp
-          emptyDir: {}
-        - name: proxy-config
-          configMap:
-            name: penpot-mcp-proxy

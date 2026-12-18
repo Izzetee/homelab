@@ -56,7 +56,8 @@ spec:
           port: 8080
 ---
 # The same name on the `penpot` listener of the LAN gateway: the two MCP paths go to the MCP pod, everything else to the frontend.
-# A rule without a backend answers 500 on the other `/mcp` paths, their other spellings and any other request with a `userToken` query parameter.
+# `/mcp/stream` is routed only with a well-formed `Authorization: Bearer` header and without a `userToken` query parameter; the Cookie header is removed.
+# A rule without a backend answers 500 on every other `/mcp` request, their other spellings and any other request with a `userToken` query parameter.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -74,15 +75,52 @@ spec:
         - path:
             type: Exact
             value: /mcp/stream
+          headers:
+            - type: RegularExpression
+              name: Authorization
+              value: '^Bearer [A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){4}$'
+      timeouts:
+        request: 0s
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /mcp
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - Cookie
+      backendRefs:
+        - name: penpot-mcp
+          port: 4401
+    - matches:
         - path:
             type: Exact
             value: /mcp/ws
       timeouts:
         request: 0s
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - Cookie
+              - Authorization
       backendRefs:
         - name: penpot-mcp
-          port: 8401
+          port: 4402
     - matches:
+        - path:
+            type: Exact
+            value: /mcp/stream
+          headers:
+            - type: RegularExpression
+              name: Authorization
+              value: '^Bearer [A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){4}$'
+          queryParams:
+            - type: RegularExpression
+              name: userToken
+              value: .*
         - path:
             type: PathPrefix
             value: /mcp

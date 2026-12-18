@@ -80,5 +80,8 @@ spec:
     app.kubernetes.io/name: penpot-mcp
   ports:
     - name: http
-      port: 8401
+      port: 4401
       targetPort: http
+    - name: ws
+      port: 4402
+      targetPort: ws
