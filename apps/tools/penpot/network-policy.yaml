@@ -268,7 +268,7 @@ spec:
             - port: "5432"
               protocol: TCP
 ---
-# MCP pod: ingress on 8401 from the `ingress` entity only; no egress rule (the namespace rule for DNS stays).
+# MCP pod: ingress on 4401 and 4402 from the `ingress` entity (the gateway Envoy); the kubelet probes pass by Cilium's local-host rule. No egress rule (the namespace rule for DNS stays).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -286,5 +286,7 @@ spec:
         - ingress
       toPorts:
         - ports:
-            - port: "8401"
+            - port: "4401"
+              protocol: TCP
+            - port: "4402"
               protocol: TCP
