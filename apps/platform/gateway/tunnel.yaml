@@ -2,7 +2,8 @@
 # gateway from its GatewayClass, so this gateway has a class and a class config of its own; the class `cilium` and the gateway
 # `homelab` stay as they are.
 # The Service is of type NodePort: it takes no address from the load-balancer pool (a load-balancer class is not applied by
-# this Cilium version), and cloudflared reaches it through its cluster IP.
+# this Cilium version, and the class config accepts no ClusterIP type). An annotation on the gateway (below) lets Cilium serve
+# the cluster IP of that Service only; cloudflared reaches the gateway there.
 apiVersion: cilium.io/v2alpha1
 kind: CiliumGatewayClassConfig
 metadata:
@@ -24,7 +25,7 @@ spec:
     name: tunnel
     namespace: gateway
 ---
-# A gateway without an address is never `Programmed`, so ArgoCD's health check for it is switched off.
+# ArgoCD's health check for this gateway is switched off (set while it had no address; it reports `Programmed` now).
 # Routes attach to the listener `tunnel` only from a namespace labelled homelab.io/public=true.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -37,6 +38,10 @@ metadata:
     argocd.argoproj.io/ignore-healthcheck: "true"
 spec:
   gatewayClassName: cilium-tunnel
+  infrastructure:
+    annotations:
+      # Cilium copies this to the generated Service and keeps it there when it is removed here
+      service.cilium.io/type: ClusterIP
   listeners:
     - name: tunnel
       protocol: HTTP
