@@ -17,6 +17,9 @@ l2announcements:
   enabled: true
 gatewayAPI:
   enabled: true
+# Socket load balancing only in the host network namespace; the chart renders the same while Gateway API is enabled.
+socketLB:
+  hostNamespaceOnly: true
 operator:
   replicas: 1
   # a lease of 60 s with a 40 s renew deadline rides out etcd disk stalls of several seconds (same values as the K3s controllers)
