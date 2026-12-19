@@ -13,7 +13,7 @@ ansible-galaxy collection install -r ansible/requirements.yml
 | Playbook | What it does | Secret input (environment only) |
 |---|---|---|
 | `node-prep.yml` | packages, sshd drop-in, inotify and IP forwarding sysctls (in `/etc/sysctl.d`), the guest agent on the VMs (package, a `qemu-ga.conf` that blocks exec, file, password and SSH key calls, started once its virtio port exists), the default container AppArmor profile (with the stacked-label peer rules), the chrony online timer on Wi-Fi nodes, the Pod Security admission file on the server | none |
-| `k3s-cluster.yml` | pinned add-on manifests, token drop-in, K3s via k3s-ansible, token-file and kubeconfig checks | `K3S_TOKEN` |
+| `k3s-cluster.yml` | pinned add-on manifests, token drop-in, K3s via k3s-ansible, token-file and kubeconfig checks | `K3S_TOKEN`, `K3S_AGENT_TOKEN` |
 | `cilium.yml` | Gateway API CRDs (checksum) and the pinned Cilium chart with `apps/platform/cilium/values.yaml` | none |
 | `secret-bootstrap.yml` | the seal key Secret of the secret store (one server-side apply, guarded against a different live value), value on a file descriptor of `kubectl` | `OPENBAO_SEAL_KEY` |
 | `argocd-bootstrap.yml` | ArgoCD from its pinned chart, the AppProject `platform` and the root app | none |
