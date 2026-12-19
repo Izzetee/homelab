@@ -1,0 +1,81 @@
+---
+# gVisor on the group df: the archive is downloaded with a pinned checksum (get_url verifies it), unpacked into the bin
+# directory and the installed release is read back. The containerd template adds the runtime `runsc` to the K3s default
+# configuration (config-v3.toml.tmpl is the name of the template for K3s 1.37).
+- name: The packages the gVisor archive needs
+  ansible.builtin.apt:
+    name: bzip2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Directory of the downloaded archive
+  ansible.builtin.file:
+    path: "{{ node_prep_gvisor_cache_dir }}"
+    state: directory
+    owner: "{{ node_prep_owner }}"
+    group: "{{ node_prep_group }}"
+    mode: "0755"
+
+- name: The gVisor archive (checksum verified)
+  ansible.builtin.get_url:
+    url: "{{ node_prep_gvisor_url }}"
+    dest: "{{ node_prep_gvisor_cache_dir }}/gvisor-{{ node_prep_gvisor_release }}-x86_64.tar.bz2"
+    checksum: "sha256:{{ node_prep_gvisor_sha256 }}"
+    owner: "{{ node_prep_owner }}"
+    group: "{{ node_prep_group }}"
+    mode: "0644"
+    timeout: 300
+  register: node_prep_gvisor_archive
+
+- name: The runsc binary, the containerd shim and the sidecar binaries from the archive
+  ansible.builtin.unarchive:
+    src: "{{ node_prep_gvisor_cache_dir }}/gvisor-{{ node_prep_gvisor_release }}-x86_64.tar.bz2"
+    dest: "{{ node_prep_gvisor_bin_dir }}"
+    remote_src: true
+    owner: "{{ node_prep_owner }}"
+    group: "{{ node_prep_group }}"
+    include: [runsc, containerd-shim-runsc-v1, gvisor-bin]
+  when: not (ansible_check_mode and node_prep_gvisor_archive is changed)
+  register: node_prep_gvisor_files
+
+- name: The installed runsc is the pinned release
+  ansible.builtin.command: "{{ node_prep_gvisor_bin_dir }}/runsc --version"
+  check_mode: false
+  changed_when: false
+  register: node_prep_gvisor_version
+  failed_when: node_prep_gvisor_version.rc != 0 or node_prep_gvisor_release not in node_prep_gvisor_version.stdout
+  when: not (ansible_check_mode and (node_prep_gvisor_archive is changed or node_prep_gvisor_files is changed))
+
+# K3s creates its data directory and the agent directory as 0700 (MkdirAll(agentDir, 0700)) and etc below it as 0755; the
+# same modes here, made before K3s starts, keep a later check at changed=0. The two inner directories get no mode: K3s does not
+# manage them and the files in them carry their own.
+- name: The K3s data directory and the agent directory (root-only, as K3s creates them)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ node_prep_owner }}"
+    group: "{{ node_prep_group }}"
+    mode: "0700"
+  loop:
+    - /var/lib/rancher/k3s
+    - /var/lib/rancher/k3s/agent
+
+- name: Directories of the containerd template  # noqa risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ node_prep_owner }}"
+    group: "{{ node_prep_group }}"
+  loop:
+    - /var/lib/rancher/k3s/agent/etc
+    - "{{ node_prep_containerd_template_dir }}"
+
+# shortcut: no K3s restart handler, the template exists before K3s first starts; a later change goes with a K3s restart of its own.
+- name: The containerd template with the runtime runsc
+  ansible.builtin.copy:
+    src: containerd-config-v3.toml.tmpl
+    dest: "{{ node_prep_containerd_template_dir }}/config-v3.toml.tmpl"
+    owner: "{{ node_prep_owner }}"
+    group: "{{ node_prep_group }}"
+    mode: "0644"
