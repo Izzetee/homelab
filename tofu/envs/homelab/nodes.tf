@@ -44,5 +44,14 @@ locals {
       disk_gb     = 100
       mac_address = "BC:24:11:B6:CC:86"
     }
+    "k3s-df-1" = {
+      enabled     = true
+      vm_id       = 224
+      node_name   = "proxmox3"
+      cores       = 4
+      memory_mib  = 10240
+      disk_gb     = 80
+      mac_address = "BC:24:11:6E:DC:F8"
+    }
   }
 }
