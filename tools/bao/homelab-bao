@@ -162,9 +162,9 @@ read_multiline() {
   local n r
   if [[ -n $1 ]]; then
     [[ -f $1 && -r $1 ]] || fail "file not a readable regular file"
-    head -c 16385 <"$1" >"$TMP/value" || fail "file not a readable regular file"
+    { head -c 16385 <"$1" >"$TMP/value"; } 2>/dev/null || fail "file not a readable regular file"
   elif [[ -f /dev/stdin ]]; then
-    head -c 16385 >"$TMP/value" || fail "value source: --file <path> or < <path>"
+    { head -c 16385 >"$TMP/value"; } 2>/dev/null || fail "value source: --file <path> or < <path>"
   else
     fail "value source: --file <path> or < <path>"
   fi
@@ -185,7 +185,7 @@ do_put() { # do_put generated|entered ...
     case $1 in
       --dry-run) dry=1; shift ;;
       --multiline) [[ $mode == entered ]] || fail "$usage"; multi=1; shift ;;
-      --file) [[ $mode == entered && $# -ge 2 ]] || fail "$usage"; hasfile=1 file=$2; shift 2 ;;
+      --file) [[ $mode == entered && $# -ge 2 && -n $2 && $2 != -* ]] || fail "$usage"; hasfile=1 file=$2; shift 2 ;;
       *) fail "$usage" ;;
     esac
   done
@@ -219,7 +219,11 @@ do_put() { # do_put generated|entered ...
       printf '\n' >/dev/tty
     fi
     if [[ -z $v ]]; then [[ ! -t 3 ]] || while IFS= read -r -s -t 1 _ <&3; do :; done; fail "empty value"; fi
-    if [[ $v == *-----BEGIN* ]]; then [[ ! -t 3 ]] || while IFS= read -r -s v <&3 && [[ $v != *-----END* ]]; do :; done; v=""; fail "use --multiline"; fi
+    if [[ $v == *-----BEGIN* ]]; then
+      if [[ -t 3 ]]; then while IFS= read -r -s v <&3 && [[ $v != *-----END* ]]; do :; done; while IFS= read -r -s -t 1 v <&3; do :; done; fi
+      v=""
+      fail "use --multiline"
+    fi
     printf '%s' "$v" | jq -Rs --arg k "${keys[0]}" '{data: {($k): .}}' >"$TMP/payload.json"
     v=""
   fi
