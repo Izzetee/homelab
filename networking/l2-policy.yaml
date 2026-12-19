@@ -1,4 +1,5 @@
 # The amd64 VM nodes answer ARP for the load balancer addresses on their LAN interface (named ens18 until the VM's first reboot and eth0 afterwards: the cloud-init network config renames it at boot).
+# Nodes of class df are not announcement candidates; NotIn also matches nodes without the label.
 # Load balancer addresses only, never external IPs.
 apiVersion: cilium.io/v2alpha1
 kind: CiliumL2AnnouncementPolicy
@@ -8,6 +9,11 @@ spec:
   nodeSelector:
     matchLabels:
       kubernetes.io/arch: amd64
+    matchExpressions:
+      - key: homelab.io/node-class
+        operator: NotIn
+        values:
+          - df
   interfaces:
     - ^(ens18|eth0)$
   loadBalancerIPs: true
