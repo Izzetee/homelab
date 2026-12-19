@@ -1,7 +1,9 @@
 ---
-- name: The df host is the machine of its inventory name (first task, before any write)
+- name: The df host is the machine of its inventory name and has an address (first task, before any write)
   ansible.builtin.assert:
-    that: ansible_facts.hostname == inventory_hostname
+    that:
+      - ansible_facts.hostname == inventory_hostname
+      - ansible_host | length > 0
     quiet: true
   when: "'df' in group_names"
 

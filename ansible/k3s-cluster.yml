@@ -17,10 +17,10 @@
 #  - the agents get `token` from the environment (group_vars/agent.yml); the collection writes it into the
 #    agent's systemd environment file (created 0600 by the K3s install script) with a no_log task;
 #  - the closing play fails the run when a token file is not root 0600 or a user kubeconfig exists on a node.
-#  - the host in the group `df` joins with the agent-only token (host_vars): the first play fails the run unless that host's
-#    token is K3S_AGENT_TOKEN and not K3S_TOKEN, and a host is in the group `df` exactly when its labels say so; before any
-#    write the host name is checked against the inventory name; the closing play counts (never prints) the token lines of
-#    its environment file and fails when a server-only path exists. The server's token never goes to that host.
+#  - group `df`: the first play checks that the group and the df markers of `agent_config_yaml` agree and that `ansible_host`
+#    and `token` of its hosts are set as the checks name them; before any write the host name is checked against the
+#    inventory name; the closing play counts (never prints) the token lines of the agent unit's environment file and checks
+#    that two paths of the server are absent.
 # The tasks run on the controller through delegate_to: an implicit localhost play would be dropped by --limit.
 - name: Check the join tokens, fetch the pinned K3s binary and install script on the controller
   hosts: k3s_cluster
@@ -38,20 +38,22 @@
       delegate_to: localhost
       run_once: true  # noqa run-once[task]
 
-    # a host is in the group `df` exactly when its node labels say it is a df node, so no label can bypass the checks below
-    - name: The group df holds the hosts that carry a df label, and no other
+    # a host is in the group `df` exactly when its configuration carries a df marker (label, taint or kubelet or extra argument,
+    # in any form: the text is searched), so no marker can bypass the checks below
+    - name: The group df holds the hosts that carry a df marker, and no other
       ansible.builtin.assert:
         that:
-          - ('df' in group_names) == (k3s_cluster_df_labels | length > 0)
+          - ('df' in group_names) == k3s_cluster_df_marked
         quiet: true
-        fail_msg: "{{ inventory_hostname }}: membership of the group df and the df node labels differ"
+        fail_msg: "{{ inventory_hostname }}: membership of the group df and the df markers differ"
       vars:
-        k3s_cluster_df_labels: >-
-          {{ (agent_config_yaml | from_yaml).get('node-label', [])
-             | select('match', '^homelab[.]io/(node-class=df|df-sandbox(=.*)?)$') | list }}
+        k3s_cluster_df_marked: >-
+          {{ (agent_config_yaml ~ ' ' ~ (extra_agent_args | default('')))
+             is search('homelab[.]io/(node-class=df|df-sandbox|df=)') }}
+      no_log: true
       delegate_to: localhost
 
-    - name: A df host has an address and the agent-only token, never the server's token
+    - name: The variables ansible_host and token of a df host are set as the checks name them
       ansible.builtin.assert:
         that:
           - ansible_host | length > 0
@@ -289,10 +291,9 @@
       loop_control:
         label: "{{ item.item }}"
 
-# The df host got the agent-only token and nothing of the server: one token line in the unit's environment file (counted, never
-# printed) and none of the server's paths. Check mode skips the count while the environment file does not exist yet; after an apply
-# a missing file is a failure.
-- name: Check what the df host holds of the join
+# One token line in the agent unit's environment file (counted, never printed) and two server paths absent. Check mode skips
+# the count while the environment file does not exist yet; after an apply a missing file is a failure.
+- name: Check the join files of the df host
   hosts: df
   become: true
   gather_facts: false
@@ -300,6 +301,7 @@
     - name: Environment file of the agent unit
       ansible.builtin.stat:
         path: /etc/systemd/system/k3s-agent.service.env
+        get_checksum: false
       register: k3s_cluster_df_env
       check_mode: false
 
@@ -319,7 +321,7 @@
       check_mode: false
       when: k3s_cluster_df_env.stat.exists
 
-    - name: The server's paths
+    - name: Two paths of the server
       ansible.builtin.stat:
         path: "{{ item }}"
       loop:

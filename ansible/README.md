@@ -24,8 +24,8 @@ The agents are in their own inventory group, so the first `k3s-cluster` run is l
 and run with their own `--limit <host>`; the arm64 K3s binary has its own pinned checksum.
 
 The agent `k3s-df-1` is the group `df` inside `agent`: it registers with the labels `homelab.io/node-class=df` and `homelab.io/df-sandbox=true` and the taint
-`homelab.io/df=true:NoSchedule`, joins with `K3S_AGENT_TOKEN` (never the server's token) and gets its address from the environment variable
-`HL_NODE_ADDR_K3S_DF_1` (`host_vars/k3s-df-1.yml`). `k3s-cluster.yml` checks that the group and the labels agree, the token, and the host name before the first write.
+`homelab.io/df=true:NoSchedule`, reads `token` and its address from the environment variables `K3S_AGENT_TOKEN` and
+`HL_NODE_ADDR_K3S_DF_1` (`host_vars/k3s-df-1.yml`). `k3s-cluster.yml` checks that the group and the df markers agree, the two variables, and the host name before the first write.
 
 The server node carries the soft taint `homelab.io/control-plane=true:PreferNoSchedule` (last play of `k3s-cluster.yml`, `k3s_server_soft_taint` in `group_vars/server.yml`; K3s applies a configured taint only at registration): new pods prefer the agents, no toleration is needed.
 
