@@ -38,6 +38,10 @@ hb put-generated cli-app value key
 [[ $rc == 0 && $out == 'OK put secret/apps/cli-app/value keys=1' ]] && ok "put-generated through the real CLI" || bad "put: rc=$rc $out"
 hb put-generated cli-app value key
 [[ $rc != 0 && $out == 'FAIL exists or denied' ]] && ok "a second write: FAIL exists or denied" || bad "put again: rc=$rc $out"
+python3 -I -c 'import base64, os; print("-----BEGIN TEST BLOCK-----"); print(base64.b64encode(os.urandom(48)).decode()); print("-----END TEST BLOCK-----")' >"$t/block.txt"
+rc=0
+out=$("$H" put-entered --multiline --file "$t/block.txt" cli-app pem key 2>&1 </dev/null) || rc=$?
+[[ $rc == 0 && $out == 'OK put secret/apps/cli-app/pem keys=1' ]] && ok "put-entered --multiline through the real CLI" || bad "put-entered --multiline: rc=$rc $out"
 hb logout
 [[ $rc == 0 ]] && ok "logout through the real CLI" || bad "logout: rc=$rc $out"
 

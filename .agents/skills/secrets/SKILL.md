@@ -18,7 +18,11 @@ with the fields as environment variables: `github` (`GH_TOKEN`), `ghcr` (`GHCR_P
 ## Creating app values
 
 `homelab-bao put-generated [--dry-run] <app> <name> <key>...` creates random values at `secret/apps/<app>/<name>` (create only: an existing path is `FAIL exists or denied`). Run `--dry-run` first.
-`homelab-bao put-entered [--dry-run] <app> <name> <key>` is for a value only the owner has; it needs a terminal, so ask the owner to run it. Changing or deleting a value later is the owner's.
+`homelab-bao put-entered [--dry-run] <app> <name> <key>` is for a value only the owner has: one hidden line at a terminal.
+`homelab-bao put-entered [--dry-run] --multiline [--file <path>] <app> <name> <key>` takes one PEM block of at most 16 KiB from
+`--file <path>` or a redirect `< <path>`, stored as read; a pipe or a terminal is refused. Never put a value on the command line
+(here-string, here-doc, `$(…)`); use `--file <path>` or `< <path>`. `put-entered` in every form (`--multiline`, `--file`, `<` redirect)
+is run by the owner only; an agent never runs it. Changing or deleting a value later is the owner's.
 
 ## Rules
 
