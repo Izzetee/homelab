@@ -333,6 +333,14 @@ hb put-generated --multiline canary m13b key
 refuse M13 'FAIL usage: put-generated [--dry-run] <app> <name> <key>...' m13b "put-generated --multiline: usage"
 hb put-entered --multiline --file
 refuse M13 'FAIL usage: put-entered [--dry-run] [--multiline [--file <path>]] <app> <name> <key>' m13c "--file without a path: usage"
+rc=0
+out=$("$H" put-entered --multiline --file '' canary m13d key 2>&1 <"$t/a.txt") || rc=$?
+refuse M13 'FAIL usage: put-entered [--dry-run] [--multiline [--file <path>]] <app> <name> <key>' m13d "--file with an empty path: usage, no fallback to stdin"
+cp "$t/a.txt" "$t/--dry-run"
+rc=0
+out=$(cd "$t" && "$H" put-entered --multiline --file --dry-run canary m13e key 2>&1 </dev/null) || rc=$?
+refuse M13 'FAIL usage: put-entered [--dry-run] [--multiline [--file <path>]] <app> <name> <key>' m13e "--file followed by an option-shaped word: usage"
+rm -f "$t/--dry-run"
 mkdir "$t/badpy"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\n[ "$1" = -I ] && exit 1\nexec "%s" "$@"\n' "$(command -v python3)" >"$t/badpy/python3"
@@ -361,6 +369,9 @@ chk P3 p3 "$tr" 'FAIL empty value' "a blank first line, then a block: FAIL empty
 { printf '  '; cat "$t/p.txt"; } >"$t/spaces.txt"
 tr=$(pty fast "$t/spaces.txt" "${CMD/NAME/p4}$TAIL")
 chk P4 p4 "$tr" 'FAIL use --multiline' "leading spaces before the header: refused" && [[ $tr == *EMPTY* ]] || bad "P4 EMPTY: $tr"
+cat "$t/p.txt" "$t/b.txt" >"$t/two.txt"
+tr=$(pty fast "$t/two.txt" "${CMD/NAME/p5}$TAIL")
+chk P5 p5 "$tr" 'FAIL use --multiline' "two blocks pasted at once: refused, nothing echoed or left for the shell" && [[ $tr == *rc=1* && $tr == *EMPTY* ]] || bad "P5 rc/EMPTY: $tr"
 sed '1d;$d' "$t/a.txt" "$t/b.txt" "$t/p.txt" >"$t/bodies"
 if grep -rqF -f "$t/bodies" "$t/state/argv.log" "$t/tmp" "$t/home"; then bad "M14 a body line in arguments, temp or home"; else ok "M14 no body line in any call's arguments, temp or home"; fi
 leftovers && ok "M14 no temp file left after the multiline cases" || bad "M14 temp left"
