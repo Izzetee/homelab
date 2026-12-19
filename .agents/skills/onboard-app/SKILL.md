@@ -27,7 +27,7 @@ One pull request. A new application is not merged through the door's application
 6. **Secrets** (skill `secrets`): a generated value is created with `homelab-bao put-generated <app> <name> <key>` at `secret/apps/<app>/<name>`
    after the owner's go and before the merge (not before the PR); the app reads it through an `ExternalSecret` (`secretStoreRef`: `ClusterSecretStore` `openbao`, key `apps/<app>/<name>`). Add the namespace to the
    conditions of the `ClusterSecretStore` and to `apps/platform/openbao/config/namespaces.txt`. A value only the owner has is entered with
-   `put-entered` by the owner at a terminal; ask. An **object-storage bucket** (Garage): the key and the bucket are an entry in `apps/platform/garage/buckets.json` in this pull request; they are created by the
+   `put-entered` by the owner (one line at a terminal, or `--multiline` with `--file <path>` or `< <path>` for one PEM block); ask. An **object-storage bucket** (Garage): the key and the bucket are an entry in `apps/platform/garage/buckets.json` in this pull request; they are created by the
    operations tooling as a named step of the go after the merge (never from the pull request), and the app reads the key pair through an `ExternalSecret` like any other value.
 7. **Route**: an `HTTPRoute` for `<app>.lan.chill-town.de` on the `lan` listener (`sectionName: lan`), exact hostname.
 8. **Public test name** (only when asked): the Access application (the identity provider as its only login method, one group as the allow policy)

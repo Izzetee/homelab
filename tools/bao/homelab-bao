@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # homelab-bao login | status | names | run <entry>[,<entry>] -- <command...> | check <entry>
-#             put-generated [--dry-run] <app> <name> <key>... | put-entered [--dry-run] <app> <name> <key> | logout
+#             put-generated [--dry-run] <app> <name> <key>... | put-entered [--dry-run] [--multiline [--file <path>]] <app> <name> <key> | logout
 set -euo pipefail
 umask 077
 
@@ -19,9 +19,10 @@ NAME_RE='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
 FIELD_RE='^[A-Z][A-Z0-9_]{1,63}$'
 FIELD_DENY='^(PATH|HOME|SHELL|IFS|ENV|BASH_ENV|PS4|PROMPT_COMMAND|LD_.*|DYLD_.*|GIT_.*|SSH_.*|BAO_.*|VAULT_.*|PYTHON.*|NODE_OPTIONS|PERL5.*|RUBY.*)$'
 TMP=""
+STTY=""
 
 fail() { echo "FAIL $*"; exit 1; }
-cleanup() { [[ -z $TMP ]] || rm -rf "$TMP"; }
+cleanup() { [[ -z $TMP ]] || rm -rf "$TMP" || true; [[ -z $STTY ]] || stty "$STTY" <&3 2>/dev/null || true; }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
@@ -136,15 +137,64 @@ put_path_ok() {
   [[ ${1:-} =~ $NAME_RE && $1 != agents ]] || fail "app ${1:-}"
   [[ ${2:-} =~ $NAME_RE ]] || fail "name ${2:-}"
 }
+# one PEM block: optional final LF, BEGIN and END lines with the same label, base64 body; prints ok or one rule word
+PEM_PY='import base64, re, sys
+d = open(sys.argv[1], "rb").read()
+if d.endswith(b"\n"):
+    d = d[:-1]
+L = d.split(b"\n")
+m = re.fullmatch(rb"-----BEGIN ([A-Z0-9]+(?: [A-Z0-9]+)*)-----", L[0])
+if not m:
+    print("pem begin line")
+elif len(L) < 3 or L[-1] != b"-----END " + m.group(1) + b"-----":
+    print("pem end line")
+elif not all(re.fullmatch(rb"[A-Za-z0-9+/]+={0,2}", x) for x in L[1:-1]):
+    print("pem body")
+else:
+    try:
+        base64.b64decode(b"".join(L[1:-1]), validate=True)
+        print("ok")
+    except Exception:
+        print("pem body")'
+
+# read_multiline <file|"">: the value goes from the source into $TMP/value, never into a variable; checks size and PEM rules
+read_multiline() {
+  local n r
+  if [[ -n $1 ]]; then
+    [[ -f $1 && -r $1 ]] || fail "file not a readable regular file"
+    head -c 16385 <"$1" >"$TMP/value" || fail "file not a readable regular file"
+  elif [[ -f /dev/stdin ]]; then
+    head -c 16385 >"$TMP/value" || fail "value source: --file <path> or < <path>"
+  else
+    fail "value source: --file <path> or < <path>"
+  fi
+  n=$(wc -c <"$TMP/value" | tr -d ' ')
+  [[ $n -gt 0 ]] || fail "empty value"
+  [[ $n -le 16384 ]] || fail "value over 16384 bytes"
+  r=$(python3 -I -c "$PEM_PY" "$TMP/value" 2>/dev/null) || r=""
+  case $r in ok) ;; "pem begin line" | "pem end line") fail "$r" ;; *) fail "pem body" ;; esac
+  jq -Rs --arg k "${keys[0]}" '{data: {($k): .}}' <"$TMP/value" >"$TMP/payload.json"
+  rm -f "$TMP/value"
+}
 do_put() { # do_put generated|entered ...
-  local mode=$1 dry=0 app name keys=() k
+  local mode=$1 dry=0 multi=0 file="" hasfile=0 app name keys=() k usage
   shift
-  if [[ ${1:-} == --dry-run ]]; then dry=1; shift; fi
+  usage="usage: put-generated [--dry-run] <app> <name> <key>..."
+  [[ $mode == generated ]] || usage="usage: put-entered [--dry-run] [--multiline [--file <path>]] <app> <name> <key>"
+  while [[ ${1:-} == --* ]]; do
+    case $1 in
+      --dry-run) dry=1; shift ;;
+      --multiline) [[ $mode == entered ]] || fail "$usage"; multi=1; shift ;;
+      --file) [[ $mode == entered && $# -ge 2 ]] || fail "$usage"; hasfile=1 file=$2; shift 2 ;;
+      *) fail "$usage" ;;
+    esac
+  done
+  [[ $hasfile == 0 || $multi == 1 ]] || fail "$usage"
   put_path_ok "${1:-}" "${2:-}"
   app=$1 name=$2
   shift 2
-  [[ $# -ge 1 ]] || fail "usage: put-$mode [--dry-run] <app> <name> <key>..."
-  [[ $mode == generated || $# == 1 ]] || fail "usage: put-entered [--dry-run] <app> <name> <key>"
+  [[ $# -ge 1 ]] || fail "$usage"
+  [[ $mode == generated || $# == 1 ]] || fail "$usage"
   for k in "$@"; do [[ $k =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$ ]] || fail "key $(printf '%s' "$k" | tr -c 'A-Za-z0-9_.-' '?' | cut -c1-40)"; keys+=("$k"); done
   if [[ $dry == 1 ]]; then
     echo "PLAN create secret/apps/$app/$name keys=${#keys[@]}"
@@ -154,18 +204,22 @@ do_put() { # do_put generated|entered ...
   need_login
   mktmpdir
   if [[ $mode == generated ]]; then
-    python3 -c 'import json, secrets, sys; print(json.dumps({"data": {k: secrets.token_hex(32) for k in sys.argv[1:]}}))' "${keys[@]}" >"$TMP/payload.json"
+    python3 -I -c 'import json, secrets, sys; print(json.dumps({"data": {k: secrets.token_hex(32) for k in sys.argv[1:]}}))' "${keys[@]}" >"$TMP/payload.json"
+  elif [[ $multi == 1 ]]; then
+    read_multiline "$file"
   else
     local v=""
     if [[ ${HOMELAB_BAO_TEST:-0} == 1 && -n ${HOMELAB_BAO_TTY:-} ]]; then
       IFS= read -r v <"$HOMELAB_BAO_TTY" || true
     else
       { exec 3</dev/tty; } 2>/dev/null || fail "terminal needed"
+      { STTY=$(stty -g <&3) && stty -echo <&3; } || fail "terminal needed"
       printf 'value for %s: ' "${keys[0]}" >/dev/tty
       IFS= read -r -s v <&3 || true
       printf '\n' >/dev/tty
     fi
-    [[ -n $v ]] || fail "empty value"
+    if [[ -z $v ]]; then [[ ! -t 3 ]] || while IFS= read -r -s -t 1 _ <&3; do :; done; fail "empty value"; fi
+    if [[ $v == *-----BEGIN* ]]; then [[ ! -t 3 ]] || while IFS= read -r -s v <&3 && [[ $v != *-----END* ]]; do :; done; v=""; fail "use --multiline"; fi
     printf '%s' "$v" | jq -Rs --arg k "${keys[0]}" '{data: {($k): .}}' >"$TMP/payload.json"
     v=""
   fi
