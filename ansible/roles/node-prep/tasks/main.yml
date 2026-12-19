@@ -1,4 +1,18 @@
 ---
+- name: The df host is the machine of its inventory name and has an address (first task, before any write)
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.hostname == inventory_hostname
+      - ansible_host | length > 0
+    quiet: true
+  when: "'df' in group_names"
+
+- name: The df host is x86_64 (the gVisor archive is)
+  ansible.builtin.assert:
+    that: ansible_facts.architecture == 'x86_64'
+    quiet: true
+  when: "'df' in group_names"
+
 - name: Install the packages the cluster nodes need
   ansible.builtin.apt:
     name: [nfs-common, unattended-upgrades]
@@ -194,3 +208,7 @@
 
 - name: Server only, the Pod Security admission configuration and the restart it needs
   ansible.builtin.import_tasks: psa.yml
+
+- name: Group df only, gVisor and the containerd runtime entry
+  ansible.builtin.import_tasks: gvisor.yml
+  when: "'df' in group_names"
