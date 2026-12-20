@@ -11,6 +11,7 @@ configMapGenerator:
     files:
       - blueprints/agentgateway.yaml
       - blueprints/argocd.yaml
+      - blueprints/dark-factory.yaml
       - blueprints/deactivate-akadmin.yaml
       - blueprints/dependency-track.yaml
       - blueprints/grafana.yaml
