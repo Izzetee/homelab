@@ -18,3 +18,14 @@ feature:
 controller:
   enableSnapshotter: false
   defaultOnDeletePolicy: retain
+node:
+  # the node plugin does not run on nodes labelled homelab.io/node-class=df
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: homelab.io/node-class
+                operator: NotIn
+                values:
+                  - df

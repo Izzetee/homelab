@@ -1,0 +1,229 @@
+# Admission policies of the dark-factory namespaces, four ValidatingAdmissionPolicies, each with one binding of the same name:
+#  1. df-sandbox-pods: pods (create, update) and their ephemeral containers in dark-factory-sandboxes must use the runtime class gvisor,
+#     the sandbox node selector and toleration, the ServiceAccount dark-factory-sandbox without a mounted token, only PVC, emptyDir, image
+#     and cert-manager csi volumes (issuer dark-factory-ca of kind ClusterIssuer), and only images of ghcr.io/prskr/dark-factory/ pinned by digest;
+#  2. df-csi-certificaterequests: CertificateRequests created by the ServiceAccount of the cert-manager csi driver must name the ClusterIssuer
+#     dark-factory-ca and must not request a CA certificate;
+#  3. df-rbac: Roles and RoleBindings in the two dark-factory namespaces: no wildcard, escalate, bind, impersonate or RBAC rules in a Role;
+#     a RoleBinding names a Role and only ServiceAccounts of dark-factory, except the RoleBinding hl-operator of dark-factory (ClusterRole
+#     hl-operator, the one subject hl-access/hl-operator);
+#  4. df-secrets: Secrets written by the ServiceAccount dark-factory-control-plane in dark-factory are never deleted, are Opaque and are
+#     named df-persona-key-* or dark-factory-webhook-github.
+# Policies 1, 3 and 4 carry their namespace selector in the policy and in the binding; policy 2 is selected by its requester and binds without
+# a selector (the request lives in the namespace of the mounting pod). The conditions read only request.userInfo.username, which is always set,
+# and every other field is read with optional access, so no expression errors on an object in scope.
+# Object-typed values are read through dyn() where one policy matches several kinds, so the policy's type check stays free of warnings.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: df-sandbox-pods
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: dark-factory-sandboxes
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["pods/ephemeralcontainers"]
+  variables:
+    - name: imageRe
+      expression: "'^ghcr[.]io/prskr/dark-factory/[^@]+@sha256:[0-9a-f]{64}$'"
+  validations:
+    - expression: "object.spec.?runtimeClassName.orValue('') == 'gvisor'"
+      message: "runtimeClassName must be gvisor"
+    - expression: >-
+        'homelab.io/df-sandbox' in object.spec.?nodeSelector.orValue({}) &&
+        object.spec.nodeSelector['homelab.io/df-sandbox'] == 'true'
+      message: "nodeSelector homelab.io/df-sandbox must be true"
+    - expression: >-
+        object.spec.?tolerations.orValue([]).exists(t,
+        t.?key.orValue('') == 'homelab.io/df' && t.?effect.orValue('') == 'NoSchedule')
+      message: "the toleration of the homelab.io/df taint is required"
+    - expression: "object.spec.?serviceAccountName.orValue('') == 'dark-factory-sandbox'"
+      message: "serviceAccountName must be dark-factory-sandbox"
+    - expression: "object.spec.?automountServiceAccountToken.orValue(true) == false"
+      message: "automountServiceAccountToken must be false"
+    - expression: >-
+        object.spec.?volumes.orValue([]).all(v,
+        has(v.persistentVolumeClaim) || has(v.emptyDir) ||
+        (has(v.image) && v.image.?reference.orValue('').matches(variables.imageRe)) ||
+        (has(v.csi) && v.csi.?driver.orValue('') == 'csi.cert-manager.io' &&
+        'csi.cert-manager.io/issuer-name' in v.csi.?volumeAttributes.orValue({}) &&
+        v.csi.volumeAttributes['csi.cert-manager.io/issuer-name'] == 'dark-factory-ca' &&
+        'csi.cert-manager.io/issuer-kind' in v.csi.?volumeAttributes.orValue({}) &&
+        v.csi.volumeAttributes['csi.cert-manager.io/issuer-kind'] == 'ClusterIssuer' &&
+        'csi.cert-manager.io/issuer-group' in v.csi.?volumeAttributes.orValue({}) &&
+        v.csi.volumeAttributes['csi.cert-manager.io/issuer-group'] == 'cert-manager.io'))
+      message: "volumes: only persistentVolumeClaim, emptyDir, image of the dark-factory registry path and csi.cert-manager.io with the dark-factory-ca ClusterIssuer"
+    - expression: >-
+        object.spec.containers.all(c, c.?image.orValue('').matches(variables.imageRe)) &&
+        object.spec.?initContainers.orValue([]).all(c, c.?image.orValue('').matches(variables.imageRe)) &&
+        object.spec.?ephemeralContainers.orValue([]).all(c, c.?image.orValue('').matches(variables.imageRe))
+      message: "every image must be ghcr.io/prskr/dark-factory/<name>@sha256:<digest>"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: df-sandbox-pods
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  policyName: df-sandbox-pods
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: dark-factory-sandboxes
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: df-csi-certificaterequests
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["cert-manager.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["certificaterequests"]
+  matchConditions:
+    - name: csi-driver-requester
+      expression: "request.userInfo.username == 'system:serviceaccount:cert-manager-csi-driver:cert-manager-csi-driver'"
+  validations:
+    - expression: "object.spec.?issuerRef.?name.orValue('') == 'dark-factory-ca'"
+      message: "issuerRef.name must be dark-factory-ca"
+    - expression: "object.spec.?issuerRef.?kind.orValue('') == 'ClusterIssuer'"
+      message: "issuerRef.kind must be ClusterIssuer"
+    - expression: "object.spec.?issuerRef.?group.orValue('') == 'cert-manager.io'"
+      message: "issuerRef.group must be cert-manager.io"
+    - expression: "!object.spec.?isCA.orValue(false)"
+      message: "a CA certificate must not be requested"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: df-csi-certificaterequests
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  policyName: df-csi-certificaterequests
+  validationActions: ["Deny"]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: df-rbac
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["dark-factory", "dark-factory-sandboxes"]
+    resourceRules:
+      - apiGroups: ["rbac.authorization.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["roles", "rolebindings"]
+  variables:
+    - name: subjects
+      expression: "dyn(object).?subjects.orValue([])"
+    - name: isOperatorBinding
+      expression: >-
+        request.kind.kind == 'RoleBinding' &&
+        dyn(object).metadata.?namespace.orValue('') == 'dark-factory' &&
+        dyn(object).metadata.?name.orValue('') == 'hl-operator' &&
+        dyn(object).?roleRef.?kind.orValue('') == 'ClusterRole' &&
+        dyn(object).?roleRef.?name.orValue('') == 'hl-operator' &&
+        variables.subjects.size() == 1 &&
+        variables.subjects.all(s, s.?kind.orValue('') == 'ServiceAccount' && s.?name.orValue('') == 'hl-operator' &&
+        s.?namespace.orValue('') == 'hl-access')
+  validations:
+    - expression: >-
+        request.kind.kind != 'Role' ||
+        dyn(object).?rules.orValue([]).all(r,
+        r.?apiGroups.orValue([]).all(x, !x.contains('*')) &&
+        r.?resources.orValue([]).all(x, !x.contains('*')) &&
+        r.?verbs.orValue([]).all(x, !x.contains('*') && !(x in ['escalate', 'bind', 'impersonate'])) &&
+        !('rbac.authorization.k8s.io' in r.?apiGroups.orValue([])))
+      message: "a Role must not use a wildcard, escalate, bind, impersonate or RBAC rules"
+    - expression: >-
+        request.kind.kind != 'RoleBinding' || variables.isOperatorBinding || (
+        dyn(object).?roleRef.?kind.orValue('') == 'Role' &&
+        variables.subjects.all(s, s.?kind.orValue('') == 'ServiceAccount' && s.?namespace.orValue('') == 'dark-factory'))
+      message: "a RoleBinding must name a Role and only ServiceAccounts of dark-factory"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: df-rbac
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  policyName: df-rbac
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["dark-factory", "dark-factory-sandboxes"]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: df-secrets
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: dark-factory
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["secrets"]
+  matchConditions:
+    - name: control-plane-requester
+      expression: "request.userInfo.username == 'system:serviceaccount:dark-factory:dark-factory-control-plane'"
+  validations:
+    - expression: "request.operation != 'DELETE'"
+      message: "Secrets are not deleted by the control plane"
+    - expression: "request.operation == 'DELETE' || object.?type.orValue('Opaque') == 'Opaque'"
+      message: "the Secret type must be Opaque"
+    - expression: >-
+        request.operation == 'DELETE' || object.metadata.?name.orValue('').startsWith('df-persona-key-') ||
+        object.metadata.?name.orValue('') == 'dark-factory-webhook-github'
+      message: "the Secret name must be df-persona-key-* or dark-factory-webhook-github"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: df-secrets
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  policyName: df-secrets
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: dark-factory

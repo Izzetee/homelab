@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dark-factory-base
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/Izzetee/homelab.git
+    targetRevision: main
+    path: apps/platform/dark-factory-base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dark-factory
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    # the namespaces come from `networking`; a sync that meets a missing namespace is retried
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

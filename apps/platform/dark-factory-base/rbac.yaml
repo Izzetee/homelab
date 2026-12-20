@@ -1,0 +1,27 @@
+# Read of the sandbox namespace object for the control-plane service account (get, by name).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: dark-factory-sandbox-ns-reader
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["dark-factory-sandboxes"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: dark-factory-sandbox-ns-reader
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: dark-factory-sandbox-ns-reader
+subjects:
+  - kind: ServiceAccount
+    name: dark-factory-control-plane
+    namespace: dark-factory

@@ -12,6 +12,8 @@ resources:
   - storage.yaml
   - networking.yaml
   - cert-manager-issuers.yaml
+  - cert-manager-csi-driver.yaml
+  - dark-factory-base.yaml
   - gateway.yaml
   - cloudflared.yaml
   - excalidraw.yaml

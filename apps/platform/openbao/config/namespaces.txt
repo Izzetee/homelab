@@ -4,6 +4,7 @@ argocd
 authentik
 cert-manager
 cloudflared
+dark-factory
 dependency-track
 external-dns
 garage
