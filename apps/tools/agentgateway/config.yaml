@@ -83,6 +83,13 @@ llm:
             - copilot/gpt-3*
             - copilot/gpt-4*
             - lmstudio/*
+        - keyHash: $AGW_HASH_DARK_FACTORY
+          metadata:
+            client: dark-factory
+          allowedModels:
+            - $AZURE_OPENAI_MODEL
+            - foundry/*
+            - copilot/*
     localRateLimit:
       - type: requests
         maxTokens: 60
@@ -90,9 +97,9 @@ llm:
         fillInterval: 60s
         key: apiKey.client
       - type: tokens
-        maxTokens: 500000
-        tokensPerFill: 500000
-        fillInterval: 1h
+        maxTokens: 10000000
+        tokensPerFill: 10000000
+        fillInterval: 24h
         key: apiKey.client
     cors:
       allowOrigins:
