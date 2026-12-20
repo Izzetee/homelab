@@ -48,7 +48,7 @@ locals {
       enabled     = true
       vm_id       = 224
       node_name   = "proxmox3"
-      cores       = 4
+      cores       = 8
       memory_mib  = 10240
       disk_gb     = 80
       mac_address = "BC:24:11:6E:DC:F8"
