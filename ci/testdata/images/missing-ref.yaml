@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: missing-ref
+spec:
+  containers: []
+  volumes:
+    - name: plugin
+      image:
+        pullPolicy: IfNotPresent

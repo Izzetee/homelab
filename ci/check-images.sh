@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Image pinning and architecture check on rendered Kubernetes manifests (every container, init container
-# and CronJob template). An image must be <name>:<tag>@sha256:<64 hex>; without a kubernetes.io/arch
+# Image pinning and architecture check on rendered Kubernetes manifests (containers, init and ephemeral containers
+# and image volumes, also in a CronJob template). An image must be <name>:<tag>@sha256:<64 hex>; without a kubernetes.io/arch
 # nodeSelector the pod must run on both linux/amd64 and linux/arm64 images, with one the selected
 # architecture must be in the image platforms.
 #   ci/check-images.sh [file ...]         default: stdin (kustomize build ... | ci/check-images.sh)
@@ -30,7 +30,8 @@ yq_docs <"$tmp/in.yaml" | jq -r '
     else empty end;
   select(type == "object") | pod | . as $p | ($p.nodeSelector["kubernetes.io/arch"] // "-") as $a
   | (if (($p.imagePullSecrets // []) | length) > 0 then "pull" else "-" end) as $s
-  | (($p.containers // []) + ($p.initContainers // []) + ($p.ephemeralContainers // []))[] | "\(.image)\t\($a)\t\($s)"' |
+  | ((($p.containers // []) + ($p.initContainers // []) + ($p.ephemeralContainers // []) | map(.image))
+     + (($p.volumes // []) | map(select(has("image")) | .image.reference)))[] | "\(.)\t\($a)\t\($s)"' |
   sort -u >"$tmp/images.tsv"
 
 if [[ ! -s $tmp/images.tsv ]]; then

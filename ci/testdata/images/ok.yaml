@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ok
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          image: example.test/app:1.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      volumes:
+        - name: plugin
+          image:
+            reference: "example.test/vol:1.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            pullPolicy: IfNotPresent
+        - name: scratch
+          emptyDir: {}

@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: control-plane
+spec:
+  template:
+    spec:
+      containers:
+        - name: control-plane
+          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.2@sha256:796ed02d11111111111111111111111111111111111111111111111111111111"
+      volumes:
+        - name: plugin-github
+          image:
+            reference: "ghcr.io/prskr/dark-factory/plugin-github:2026.12.2@sha256:e42b73ef22222222222222222222222222222222222222222222222222222222"
+            pullPolicy: IfNotPresent
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: runtime
+spec:
+  containers: []
+  volumes:
+    - name: runtime
+      image:
+        reference: ghcr.io/prskr/dark-factory/runtime:2026.12.2@sha256:f05ad3a933333333333333333333333333333333333333333333333333333333
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: harness
+data:
+  config.yaml: |
+    reference: copilot
