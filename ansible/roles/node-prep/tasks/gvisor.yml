@@ -50,6 +50,13 @@
   register: node_prep_gvisor_bin
   check_mode: false
 
+# Check mode never unpacks (see above): a missing binary must still show as a change, or a check would pass without a runtime.
+- name: The runsc binary is missing (reported in check mode)
+  ansible.builtin.debug:
+    msg: runsc is not installed
+  changed_when: true
+  when: ansible_check_mode and not node_prep_gvisor_bin.stat.exists
+
 - name: The installed runsc is the pinned release
   ansible.builtin.command: "{{ node_prep_gvisor_bin_dir }}/runsc --version"
   check_mode: false
