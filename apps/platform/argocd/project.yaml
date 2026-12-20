@@ -165,6 +165,59 @@ spec:
     - group: external-secrets.io
       kind: PushSecret
 ---
+# The dark-factory application. It may read this repository only and deploy into its two namespaces; no cluster-scoped kind, and only the
+# namespaced kinds listed here.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: dark-factory
+  namespace: argocd
+spec:
+  description: Dark-factory application (namespaces dark-factory and dark-factory-sandboxes)
+  sourceRepos:
+    - https://github.com/Izzetee/homelab.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: dark-factory
+    - server: https://kubernetes.default.svc
+      namespace: dark-factory-sandboxes
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: ""
+      kind: ResourceQuota
+    - group: apps
+      kind: Deployment
+    - group: batch
+      kind: Job
+    - group: batch
+      kind: CronJob
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: rbac.authorization.k8s.io
+      kind: Role
+    - group: rbac.authorization.k8s.io
+      kind: RoleBinding
+    - group: cert-manager.io
+      kind: Certificate
+    - group: external-secrets.io
+      kind: ExternalSecret
+    - group: cilium.io
+      kind: CiliumNetworkPolicy
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+    - group: postgresql.cnpg.io
+      kind: Cluster
+---
 # Nothing may use the default project: no source, no destination.
 # Every permission field is declared (server-side apply leaves an undeclared field with its previous manager), and the
 # project is kept during prune and application deletion.

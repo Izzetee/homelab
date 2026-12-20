@@ -1,0 +1,36 @@
+# Instance CA of the dark-factory application: a self-signed bootstrap Issuer signs the CA Certificate (key and certificate in the Secret
+# dark-factory-ca-key-pair of cert-manager); the ClusterIssuer dark-factory-ca issues from it.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: dark-factory-selfsigned
+  namespace: cert-manager
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dark-factory-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: dark-factory-ca
+  secretName: dark-factory-ca-key-pair
+  duration: 8760h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: dark-factory-selfsigned
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: dark-factory-ca
+spec:
+  ca:
+    secretName: dark-factory-ca-key-pair
