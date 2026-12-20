@@ -7,3 +7,5 @@ apps/tools/juraticker/external-secrets.yaml agentgateway/virtual-keys
 apps/tools/juraticker/kustomization.yaml agentgateway/virtual-keys
 apps/tools/agentgateway/external-secrets.yaml apps/pipimink/agentgateway
 apps/tools/agentgateway/kustomization.yaml apps/pipimink/agentgateway
+apps/tools/agentgateway/external-secrets.yaml apps/dark-factory/model
+apps/tools/agentgateway/kustomization.yaml apps/dark-factory/model
