@@ -69,6 +69,26 @@
       ],
       "depNameTemplate": "docker.io/grafana/tempo",
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "A Helm chart from an OCI registry, pinned in chart.txt as exactly one line name:version@sha256 and a newline",
+      "managerFilePatterns": ["/^apps/.+/chart\\.txt$/"],
+      "matchStrings": [
+        "^(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[A-Za-z0-9_][A-Za-z0-9._-]*)@(?<currentDigest>sha256:[a-f0-9]{64})\\n$"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The gVisor release of the node-prep role and the sha256 of its archive, updated together from the release's checksum file",
+      "managerFilePatterns": ["/^ansible/roles/node-prep/defaults/main\\.yml$/"],
+      "matchStrings": [
+        "(?:^|\\n)node_prep_gvisor_release: (?<currentValue>release-[0-9]{8}\\.[0-9]+)\\nnode_prep_gvisor_sha256: (?<currentDigest>[a-f0-9]{64})\\n"
+      ],
+      "depNameTemplate": "gvisor/gvisor",
+      "datasourceTemplate": "github-release-attachments",
+      "versioningTemplate": "regex:^release-(?<major>\\d{4})(?<minor>\\d{4})\\.(?<patch>\\d+)$"
     }
   ],
   "packageRules": [
@@ -231,9 +251,9 @@
       "addLabels": ["needs-user"]
     },
     {
-      "description": "The custom regex managers read the k3s-ansible collection and the OpenTofu version: same rule",
+      "description": "The custom regex managers read the k3s-ansible collection, the OpenTofu version and the gVisor release: same rule",
       "matchManagers": ["custom.regex"],
-      "matchDepNames": ["k3s-io/k3s-ansible", "opentofu/opentofu"],
+      "matchDepNames": ["k3s-io/k3s-ansible", "opentofu/opentofu", "gvisor/gvisor"],
       "automerge": false,
       "addLabels": ["needs-user"]
     },
@@ -266,6 +286,15 @@
       "description": "A current value that is not a full SemVer (floating tag, 8-alpine, latest) never merges by itself; this rule comes after every automatic rule and wins",
       "matchCurrentValue": "!/^v?\\d+\\.\\d+\\.\\d+(-[a-z0-9.]+)?$/",
       "automerge": false
+    },
+    {
+      "description": "Dark Factory chart and images: one pull request, merged by hand; no release-age wait for these packages only (weekly releases, each bump is its own reviewed change); last rule",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/prskr/dark-factory/*", "ghcr.io/prskr/dark-factory/charts/dark-factory"],
+      "groupName": "dark-factory",
+      "minimumReleaseAge": null,
+      "automerge": false,
+      "addLabels": ["needs-user"]
     }
   ]
 }

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fail
+spec:
+  containers:
+    - name: app
+      image: example.test/app:1.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  volumes:
+    - name: digest-only
+      image:
+        reference: example.test/vol@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    - name: amd64-only
+      image:
+        reference: example.test/amd64only:1.0@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    - name: tag-only
+      image:
+        reference: example.test/vol:1.0
