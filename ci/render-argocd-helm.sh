@@ -71,11 +71,13 @@ helm() {
 PIN_RE='^[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9_][A-Za-z0-9._-]*@sha256:[a-f0-9]{64}$'
 pin_reason() { # pin_reason <dir>: prints why the pin of the directory is wrong, nothing when it is right
   local f=$1/chart.txt n=$1/NOTICE lines pin tag rel
+  [[ ! -L $f ]] || { echo "chart.txt is a symlink"; return; }
   mapfile -t lines <"$f"
   ((${#lines[@]} == 1)) || { echo "chart.txt is not exactly one line"; return; }
   [[ -z $(tail -c 1 "$f") ]] || { echo "chart.txt has no final newline"; return; }
   pin=${lines[0]}
   [[ $pin =~ $PIN_RE ]] || { echo "chart.txt is not name:tag@sha256:<64 hex>"; return; }
+  cmp -s "$f" <(printf '%s\n' "$pin") || { echo "chart.txt holds bytes other than the pin and one newline"; return; }
   tag=${pin#*:} tag=${tag%%@*}
   [[ -f $n ]] || { echo "NOTICE is missing"; return; }
   [[ $(grep -c '^Chart: ' "$n" || true) == 1 && $(grep -cxF "Chart: $pin" "$n" || true) == 1 ]] ||
@@ -90,7 +92,7 @@ while IFS= read -r f; do
   pins=$((pins + 1))
   why=$(pin_reason "$(dirname "$f")")
   if [[ -n $why ]]; then echo "FAIL chart-pin $(dirname "$f") $why"; fail=1; else echo "OK   chart-pin $(dirname "$f")"; fi
-done < <(find "$APPS_DIR" -type f -name chart.txt 2>/dev/null | sort)
+done < <(find "$APPS_DIR" \( -type f -o -type l \) -name chart.txt 2>/dev/null | sort)
 ((pins > 0)) || echo "SKIP chart-pin no files"
 
 # one JSON job per Helm source of every Application

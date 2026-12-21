@@ -91,7 +91,7 @@ expect "no Application: SKIP, exit 0" 0 'SKIP render no files'
 expect "no chart.txt: SKIP chart-pin" 0 'SKIP chart-pin no files'
 
 # chart pins: chart.txt and the NOTICE beside it; each FAIL case changes one thing of the good fixture
-pin='ghcr.io/example/charts/demo:2026.12.5@sha256:8ea01d0432ebe16ab90f33a1e497c2d914acfa50704c5607966caeb68bcbe181'
+pin='example.test/charts/demo:2026.12.5@sha256:8ea01d0432ebe16ab90f33a1e497c2d914acfa50704c5607966caeb68bcbe181'
 sha40=0123456789abcdef0123456789abcdef01234567
 pinfx() { # pinfx: the good fixture, the owner's NOTICE form with extra free-text lines
   mkdir -p "$t/r/apps/tools/demo"
@@ -128,6 +128,21 @@ expect "chart.txt without a final newline fails" 1 'FAIL chart-pin apps/tools/de
 pinfx; printf '%sf\n' "$pin" >"$t/r/apps/tools/demo/chart.txt"
 runfx
 expect "a 65-hex digest in chart.txt fails" 1 'FAIL chart-pin apps/tools/demo chart.txt is not name:tag'
+pinfx; printf '%s\0\n' "$pin" >"$t/r/apps/tools/demo/chart.txt"
+runfx
+expect "a NUL byte before the newline fails" 1 'FAIL chart-pin apps/tools/demo chart.txt holds bytes other than'
+pinfx; { printf 'example.test/charts/de'; printf '\0'; printf 'mo:2026.12.5@sha256:8ea01d0432ebe16ab90f33a1e497c2d914acfa50704c5607966caeb68bcbe181\n'; } >"$t/r/apps/tools/demo/chart.txt"
+runfx
+expect "a NUL byte inside the pin line fails" 1 'FAIL chart-pin apps/tools/demo chart.txt (holds bytes|is not name)'
+pinfx; mv "$t/r/apps/tools/demo/chart.txt" "$t/real-chart.txt"; ln -s "$t/real-chart.txt" "$t/r/apps/tools/demo/chart.txt"
+runfx
+expect "a chart.txt that is a symlink fails" 1 'FAIL chart-pin apps/tools/demo chart.txt is a symlink'
+# a pin FAIL next to a chart that renders: both lines print, the run ends at the final exit 1
+rm "$t/r/apps/tools/demo/chart.txt"; pinfx; printf '%s\n' "$pin" >>"$t/r/apps/tools/demo/chart.txt"
+app "$t/r" good 1.2.3
+runfx
+expect "a pin FAIL while a chart renders still exits 1" 1 'FAIL chart-pin apps/tools/demo chart.txt is not exactly one line.*OK   render good demo-chart@1.2.3'
+rm "$t/r/apps/good.yaml"
 rm -rf "$t/r/apps/tools"
 
 app "$t/r" good 1.2.3
