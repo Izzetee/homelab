@@ -6,11 +6,6 @@ resources:
   - external-secrets.yaml
   - network-policy.yaml
   - route.yaml
-replicas:
-  - name: dark-factory-control-plane
-    count: 0
-  - name: dark-factory-gateway
-    count: 0
 patches:
   # the sandbox namespace and the cluster-scoped RBAC come from the platform
   - patch: |-
