@@ -311,11 +311,11 @@ data:
         dark: "base16-ocean.dark"
     harness:
       claudeCode:
-        image: "ghcr.io/prskr/dark-factory/claude-harness@sha256:fdca9a62b467471dd34423ad3e7ea9874e472bb0ef57b8f53e044241b0660f9f"
+        image: "ghcr.io/prskr/dark-factory/claude-harness:0.118.1@sha256:fdca9a62b467471dd34423ad3e7ea9874e472bb0ef57b8f53e044241b0660f9f"
       opencode:
         image: "ghcr.io/prskr/dark-factory/opencode-harness:2.5.1@sha256:295ee6cb0ec6cd86eac8ecbf0d750c0881c6c0bbb00b4466cb89511bddd1cb23"
       mistralVibe:
-        image: "ghcr.io/prskr/dark-factory/mistral-vibe-harness@sha256:afde349c30b26f7a5ce69fdb3e3032ee9b4a279cef37b4e0bc3cba021720f1f5"
+        image: "ghcr.io/prskr/dark-factory/mistral-vibe-harness:3.2.4@sha256:afde349c30b26f7a5ce69fdb3e3032ee9b4a279cef37b4e0bc3cba021720f1f5"
     auth:
       issuerUrl: "https://auth.lan.chill-town.de/application/o/dark-factory/"
       clientId: "dark-factory"
@@ -635,7 +635,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: b4319bfaddce705706b40eefe37f24e97a6fb6aebf62b48a5fb12ed288505e79
+        checksum/config: 40272a27f0846515605edd66fd8b9b2aa06c15882ce0ed0b3fac32c51d2b16e0
       labels:
         helm.sh/chart: dark-factory-2026.12.6
         app.kubernetes.io/name: dark-factory
@@ -814,7 +814,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: b4319bfaddce705706b40eefe37f24e97a6fb6aebf62b48a5fb12ed288505e79
+        checksum/config: 40272a27f0846515605edd66fd8b9b2aa06c15882ce0ed0b3fac32c51d2b16e0
       labels:
         helm.sh/chart: dark-factory-2026.12.6
         app.kubernetes.io/name: dark-factory
