@@ -12,6 +12,10 @@
 # in all, each retry printed as `RETRY render ...`; any other error fails at once. No cache: CI keeps no state.
 # HELM=<command> runs a local helm instead of the pinned image, YQ=<command> a local yq (tests, local use).
 # RENDER_RETRY_DELAY=<seconds> is the first backoff (default 5, doubled per retry; the self-test uses 0).
+# Before the rendering, independent of it: every $APPS_DIR/**/chart.txt (an OCI chart pin, the file Renovate reads) is one line
+# `name:tag@sha256:<64 hex>` plus a final newline, and the NOTICE beside it names the same chart: exactly one line
+# `Chart: <that line>` and exactly one line `Release: v<tag> <40 hex>`; every other NOTICE line is free text. A chart bump must
+# update NOTICE in the same pull request. Prints `OK chart-pin <dir>`, `FAIL chart-pin <dir> <reason>`, `SKIP chart-pin no files`.
 # This repository is $GITHUB_REPOSITORY (owner/name, set on the runner), else the owner/name of the `origin` remote; a values
 # source of any other repository is refused. KUBE_VERSION sets --kube-version (default 1.34.0, the version kubeconform checks).
 set -euo pipefail
@@ -33,6 +37,7 @@ out=$1
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/render.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 : >"$out"
+fail=0
 
 lasterr() { # last line of a helm error file, without URL query strings (signed download links), at most 200 characters
   tail -n 1 "$1" | sed -E 's/\?[^" ]*//g' | cut -c1-200
@@ -62,6 +67,32 @@ helm() {
   fi
 }
 
+# chart pins: chart.txt and the NOTICE beside it
+PIN_RE='^[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9_][A-Za-z0-9._-]*@sha256:[a-f0-9]{64}$'
+pin_reason() { # pin_reason <dir>: prints why the pin of the directory is wrong, nothing when it is right
+  local f=$1/chart.txt n=$1/NOTICE lines pin tag rel
+  mapfile -t lines <"$f"
+  ((${#lines[@]} == 1)) || { echo "chart.txt is not exactly one line"; return; }
+  [[ -z $(tail -c 1 "$f") ]] || { echo "chart.txt has no final newline"; return; }
+  pin=${lines[0]}
+  [[ $pin =~ $PIN_RE ]] || { echo "chart.txt is not name:tag@sha256:<64 hex>"; return; }
+  tag=${pin#*:} tag=${tag%%@*}
+  [[ -f $n ]] || { echo "NOTICE is missing"; return; }
+  [[ $(grep -c '^Chart: ' "$n" || true) == 1 && $(grep -cxF "Chart: $pin" "$n" || true) == 1 ]] ||
+    { echo "NOTICE has no single Chart line equal to chart.txt"; return; }
+  [[ $(grep -c '^Release: ' "$n" || true) == 1 ]] || { echo "NOTICE has not exactly one Release line"; return; }
+  rel=$(grep '^Release: ' "$n")
+  [[ $rel == "Release: v$tag "* && ${rel#"Release: v$tag "} =~ ^[0-9a-f]{40}$ ]] ||
+    { echo "NOTICE Release line is not 'Release: v$tag <40 hex>'"; return; }
+}
+pins=0
+while IFS= read -r f; do
+  pins=$((pins + 1))
+  why=$(pin_reason "$(dirname "$f")")
+  if [[ -n $why ]]; then echo "FAIL chart-pin $(dirname "$f") $why"; fail=1; else echo "OK   chart-pin $(dirname "$f")"; fi
+done < <(find "$APPS_DIR" -type f -name chart.txt 2>/dev/null | sort)
+((pins > 0)) || echo "SKIP chart-pin no files"
+
 # one JSON job per Helm source of every Application
 : >"$tmp/jobs.jsonl"
 while IFS= read -r f; do
@@ -80,10 +111,9 @@ done < <(find "$APPS_DIR" -type f \( -name '*.yaml' -o -name '*.yml' \) 2>/dev/n
 
 if [[ ! -s $tmp/jobs.jsonl ]]; then
   echo "SKIP render no files"
-  exit 0
+  exit "$fail"
 fi
 
-fail=0
 n=0
 while IFS= read -r job; do
   n=$((n + 1))
