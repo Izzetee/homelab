@@ -1,8 +1,8 @@
 ---
 # The address comes from the operator's environment (one variable per node), never from this repository.
 ansible_host: "{{ lookup('ansible.builtin.env', 'HL_NODE_ADDR_K3S_DF_1') }}"
-# From the run's environment (K3S_AGENT_TOKEN); overrides the variable of group_vars/agent.yml. k3s-cluster.yml checks it.
-token: "{{ lookup('ansible.builtin.env', 'K3S_AGENT_TOKEN') }}"
+# The df host's join token, from the run's environment (K3S_DF_JOIN_TOKEN); overrides the variable of group_vars/agent.yml. k3s-cluster.yml checks it.
+token: "{{ lookup('ansible.builtin.env', 'K3S_DF_JOIN_TOKEN') }}"
 # Registers with a class label, a sandbox label and a taint (K3s applies all three at registration). Only workloads that
 # tolerate homelab.io/df run here. The kubelet image garbage collection args are those of group_vars/k3s_cluster.yml.
 agent_config_yaml: |
