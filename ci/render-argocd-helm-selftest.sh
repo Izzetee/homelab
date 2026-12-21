@@ -88,6 +88,47 @@ calls() { wc -l <"$t/log" | tr -d ' '; }
 fixture
 runfx
 expect "no Application: SKIP, exit 0" 0 'SKIP render no files'
+expect "no chart.txt: SKIP chart-pin" 0 'SKIP chart-pin no files'
+
+# chart pins: chart.txt and the NOTICE beside it; each FAIL case changes one thing of the good fixture
+pin='ghcr.io/example/charts/demo:2026.12.5@sha256:8ea01d0432ebe16ab90f33a1e497c2d914acfa50704c5607966caeb68bcbe181'
+sha40=0123456789abcdef0123456789abcdef01234567
+pinfx() { # pinfx: the good fixture, the owner's NOTICE form with extra free-text lines
+  mkdir -p "$t/r/apps/tools/demo"
+  printf '%s\n' "$pin" >"$t/r/apps/tools/demo/chart.txt"
+  cat >"$t/r/apps/tools/demo/NOTICE" <<NOTICE
+Demo bundles a chart under a licence.
+Release: v2026.12.5 $sha40
+Chart: $pin
+License text: copied at commit $sha40
+Licence confirmation: confirmed on 2026-12-21
+NOTICE
+}
+pinfx
+runfx
+expect "chart pin with the full NOTICE form passes" 0 'OK   chart-pin apps/tools/demo'
+rm "$t/r/apps/tools/demo/NOTICE"
+runfx
+expect "no NOTICE beside chart.txt fails" 1 'FAIL chart-pin apps/tools/demo NOTICE is missing'
+pinfx; sed -i.bak 's/@sha256:8ea0/@sha256:9ea0/' "$t/r/apps/tools/demo/NOTICE"; rm "$t/r/apps/tools/demo/NOTICE.bak"
+runfx
+expect "a NOTICE digest that differs fails" 1 'FAIL chart-pin apps/tools/demo NOTICE has no single Chart line'
+pinfx; sed -i.bak 's/^Release: v2026.12.5/Release: v2026.12.4/' "$t/r/apps/tools/demo/NOTICE"; rm "$t/r/apps/tools/demo/NOTICE.bak"
+runfx
+expect "a NOTICE release tag that differs fails" 1 'FAIL chart-pin apps/tools/demo NOTICE Release line is not'
+pinfx; printf 'Release: v2026.12.5 %s\n' "$sha40" >>"$t/r/apps/tools/demo/NOTICE"
+runfx
+expect "two Release lines fail" 1 'FAIL chart-pin apps/tools/demo NOTICE has not exactly one Release line'
+pinfx; printf '%s\n' "$pin" >>"$t/r/apps/tools/demo/chart.txt"
+runfx
+expect "two lines in chart.txt fail" 1 'FAIL chart-pin apps/tools/demo chart.txt is not exactly one line'
+pinfx; printf '%s' "$pin" >"$t/r/apps/tools/demo/chart.txt"
+runfx
+expect "chart.txt without a final newline fails" 1 'FAIL chart-pin apps/tools/demo chart.txt has no final newline'
+pinfx; printf '%sf\n' "$pin" >"$t/r/apps/tools/demo/chart.txt"
+runfx
+expect "a 65-hex digest in chart.txt fails" 1 'FAIL chart-pin apps/tools/demo chart.txt is not name:tag'
+rm -rf "$t/r/apps/tools"
 
 app "$t/r" good 1.2.3
 runfx
