@@ -13,7 +13,7 @@ ansible-galaxy collection install -r ansible/requirements.yml
 | Playbook | What it does | Secret input (environment only) |
 |---|---|---|
 | `node-prep.yml` | packages, sshd drop-in, inotify and IP forwarding sysctls (in `/etc/sysctl.d`), the guest agent on the VMs (package, a `qemu-ga.conf` that blocks exec, file, password and SSH key calls, started once its virtio port exists), the default container AppArmor profile (with the stacked-label peer rules), the chrony online timer on Wi-Fi nodes, the Pod Security admission file on the server; on the group `df` only: a host name check, gVisor (`runsc`, `containerd-shim-runsc-v1`, checksum-pinned) and the containerd template that adds the `runsc` runtime | none |
-| `k3s-cluster.yml` | pinned add-on manifests, token drop-in, K3s via k3s-ansible, token-file and kubeconfig checks | `K3S_TOKEN`, `K3S_AGENT_TOKEN` |
+| `k3s-cluster.yml` | pinned add-on manifests, token drop-in, K3s via k3s-ansible, token-file and kubeconfig checks | `K3S_TOKEN`, `K3S_AGENT_TOKEN`, for the df host the join token `K3S_DF_JOIN_TOKEN` |
 | `cilium.yml` | Gateway API CRDs (checksum) and the pinned Cilium chart with `apps/platform/cilium/values.yaml` | none |
 | `secret-bootstrap.yml` | the seal key Secret of the secret store (one server-side apply, guarded against a different live value), value on a file descriptor of `kubectl` | `OPENBAO_SEAL_KEY` |
 | `argocd-bootstrap.yml` | ArgoCD from its pinned chart, the AppProject `platform` and the root app | none |
@@ -24,8 +24,8 @@ The agents are in their own inventory group, so the first `k3s-cluster` run is l
 and run with their own `--limit <host>`; the arm64 K3s binary has its own pinned checksum.
 
 The agent `k3s-df-1` is the group `df` inside `agent`: it registers with the labels `homelab.io/node-class=df` and `homelab.io/df-sandbox=true` and the taint
-`homelab.io/df=true:NoSchedule`, reads `token` and its address from the environment variables `K3S_AGENT_TOKEN` and
-`HL_NODE_ADDR_K3S_DF_1` (`host_vars/k3s-df-1.yml`). `k3s-cluster.yml` checks that the group and the df markers agree, the two variables, and the host name before the first write.
+`homelab.io/df=true:NoSchedule`, reads `token` (the df host's join token) and its address from the environment variables `K3S_DF_JOIN_TOKEN` and
+`HL_NODE_ADDR_K3S_DF_1` (`host_vars/k3s-df-1.yml`). `k3s-cluster.yml` checks that the group and the df markers agree, the two variables (the join token must differ from `K3S_AGENT_TOKEN` and `K3S_TOKEN`), and the host name before the first write.
 
 The server node carries the soft taint `homelab.io/control-plane=true:PreferNoSchedule` (last play of `k3s-cluster.yml`, `k3s_server_soft_taint` in `group_vars/server.yml`; K3s applies a configured taint only at registration): new pods prefer the agents, no toleration is needed.
 

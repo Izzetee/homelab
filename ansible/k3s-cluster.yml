@@ -1,5 +1,6 @@
 ---
-# Installs K3s with the pinned k3s-ansible collection. Secret inputs: K3S_TOKEN and K3S_AGENT_TOKEN from the environment of the run.
+# Installs K3s with the pinned k3s-ansible collection.
+# Secret inputs from the environment of the run: K3S_TOKEN, K3S_AGENT_TOKEN and, for df hosts, K3S_DF_JOIN_TOKEN.
 # Run it with the wrapper of the operations repository, never with -v or --diff (a diff would print the token).
 # The first run is limited to the server (--limit server); the agents join later (--limit agent).
 # The plays of the collection's site playbook are written out here (same roles, same order) so that
@@ -18,7 +19,8 @@
 #    agent's systemd environment file (created 0600 by the K3s install script) with a no_log task;
 #  - the closing play fails the run when a token file is not root 0600 or a user kubeconfig exists on a node.
 #  - group `df`: the first play checks that the group and the df markers of `agent_config_yaml` agree and that `ansible_host`
-#    and `token` of its hosts are set as the checks name them; before any write the host name is checked against the
+#    and `token` of its hosts are set as the checks name them (`token` is K3S_DF_JOIN_TOKEN and differs from the other two
+#    tokens); before any write the host name is checked against the
 #    inventory name; the closing play counts (never prints) the token lines of the agent unit's environment file and checks
 #    that two paths of the server are absent.
 # The tasks run on the controller through delegate_to: an implicit localhost play would be dropped by --limit.
@@ -58,7 +60,9 @@
         that:
           - ansible_host | length > 0
           - token | length > 0
-          - lookup('ansible.builtin.env', 'K3S_AGENT_TOKEN') == token
+          - lookup('ansible.builtin.env', 'K3S_DF_JOIN_TOKEN') | length > 0
+          - lookup('ansible.builtin.env', 'K3S_DF_JOIN_TOKEN') == token
+          - lookup('ansible.builtin.env', 'K3S_AGENT_TOKEN') != token
           - lookup('ansible.builtin.env', 'K3S_TOKEN') != token
         quiet: true
       when: "'df' in group_names"
