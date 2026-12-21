@@ -24,6 +24,12 @@ alloy:
           regex         = "import"
           action        = "drop"
         }
+        // pods and events of the sandbox namespace are never forwarded
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          regex         = "dark-factory-sandboxes"
+          action        = "drop"
+        }
         rule {
           source_labels = ["__meta_kubernetes_namespace"]
           target_label  = "namespace"
@@ -48,10 +54,28 @@ alloy:
 
       loki.source.kubernetes "pods" {
         targets    = discovery.relabel.pods.output
-        forward_to = [loki.write.default.receiver]
+        forward_to = [loki.process.default.receiver]
       }
 
       loki.source.kubernetes_events "events" {
+        forward_to = [loki.process.default.receiver]
+      }
+
+      loki.process "default" {
+        stage.match {
+          selector            = "{namespace=\"dark-factory-sandboxes\"}"
+          action              = "drop"
+          drop_counter_reason = "dark_factory_sandboxes"
+        }
+        // OIDC id_token_hint values and JWT-shaped strings are replaced before storage
+        stage.replace {
+          expression = "id_token_hint(?:\"\\s*:\\s*\"|\\s*[:=]\\s*|%3[Dd]|%253[Dd])([A-Za-z0-9._~-]+)"
+          replace    = "REDACTED"
+        }
+        stage.replace {
+          expression = "(eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})"
+          replace    = "REDACTED"
+        }
         forward_to = [loki.write.default.receiver]
       }
 
