@@ -1,0 +1,27 @@
+# Route on the `lan` listener.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: dark-factory
+  namespace: dark-factory
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: lan
+  hostnames:
+    - dark-factory.lan.chill-town.de
+  rules:
+    - backendRefs:
+        - name: dark-factory-control-plane
+          port: 8080
+    # the paths under /minion/ hold one request open while a model answers
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /minion/
+      timeouts:
+        request: 120s
+      backendRefs:
+        - name: dark-factory-control-plane
+          port: 8080

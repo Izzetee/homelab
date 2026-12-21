@@ -1,0 +1,1 @@
+ghcr.io/prskr/dark-factory/charts/dark-factory:2026.12.6@sha256:7279d929ac149458fefcc4e6a5b4e9301f418d5a39c69dd8c680afd63da11b0a

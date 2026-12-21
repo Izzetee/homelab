@@ -19,3 +19,4 @@ ignore: |
   .git/
   .terraform/
   ansible/files/k3s-addons/
+  apps/tools/dark-factory/rendered.yaml

@@ -1,0 +1,105 @@
+# Values of the Dark Factory chart pinned in chart.txt. rendered.yaml is the output of the render command in README.md.
+# The Claude Code and Mistral Vibe harness images are the chart defaults. First-party images carry the tag inside `repository` and the digest in its own field.
+publicUrl: https://dark-factory.lan.chill-town.de
+image:
+  controlPlane:
+    repository: ghcr.io/prskr/dark-factory/control-plane:2026.12.6
+    digest: sha256:2d1af9a96497bfa29d128315acfe7b401028f6334028b851887ef5d00783f52c
+  runtime:
+    repository: ghcr.io/prskr/dark-factory/runtime:2026.12.6
+    digest: sha256:ba1d08824adf2a2884f3968db76863af169227acda1be5066ab3b5430d8213fc
+  harness:
+    opencode:
+      repository: ghcr.io/prskr/dark-factory/opencode-harness:2.5.1
+      tag: ''
+      digest: sha256:295ee6cb0ec6cd86eac8ecbf0d750c0881c6c0bbb00b4466cb89511bddd1cb23
+database:
+  host: dark-factory-db-rw.dark-factory.svc
+  migrate:
+    manageAppRole: false
+oidc:
+  issuerUrl: https://auth.lan.chill-town.de/application/o/dark-factory/
+  clientId: dark-factory
+  existingSecret: dark-factory-oidc
+  clientSecretKey: client-secret
+  rolesClaim: groups
+  extraScopes: []
+sandbox:
+  logLevel: warn
+  landlock: disabled
+  runtimeClassName: gvisor
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+      ephemeral-storage: 1Gi
+    limits:
+      cpu: 1500m
+      memory: 1536Mi
+      ephemeral-storage: 5Gi
+sandboxNamespace:
+  storageClass: local-path
+  pvcSize: 10Gi
+  readOnlyDataSizeLimit: 5Gi
+  resourceQuota:
+    pods: '2'
+    requestsCpu: '1'
+    requestsMemory: 2Gi
+    limitsCpu: '3'
+    limitsMemory: 3Gi
+    requestsStorage: 40Gi
+    persistentVolumeClaims: '4'
+enforcement:
+  mode: kubernetes
+clusterTargets:
+  anyNamespace: false
+  namespaces: []
+imageBuild:
+  enabled: false
+buildNamespace:
+  create: false
+plugins:
+  forgejo: null
+  github:
+    image:
+      repository: ghcr.io/prskr/dark-factory/plugin-github:2026.12.6
+      tag: ''
+      digest: sha256:d9be72e93690504fb45972c21b8aecc941d12e8e9792c28fbca6a5a10690b003
+    extraHosts: []
+    webhookSecret:
+      ref: ''
+dataKey:
+  id: 1
+  algorithm: xchacha20poly1305
+  discardUnreadable: []
+secretStore:
+  generatedPrefix: ''
+  plugins: {}
+  cacheTtlSeconds: 30
+runs:
+  maxConcurrent: 1
+  maxConcurrentChats: 1
+volumes:
+  retainAfterCloseSeconds: 86400
+  idleTtlSeconds: 604800
+network:
+  allowPlainHttp: false
+telemetry:
+  metrics:
+    serviceMonitor:
+      enabled: false
+tls:
+  ca:
+    create: false
+    existingIssuer:
+      kind: ClusterIssuer
+      name: dark-factory-ca
+httpRoute:
+  enabled: false
+networkPolicy:
+  ingressController:
+    allowAll: false
+gateway:
+  blockedCidrs: []
+lifecycleEvents:
+  subscriptions: []

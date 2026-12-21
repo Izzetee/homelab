@@ -1,0 +1,67 @@
+# Modifications of the vendored render are listed in NOTICE.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - rendered.yaml
+  - external-secrets.yaml
+  - network-policy.yaml
+  - route.yaml
+replicas:
+  - name: dark-factory-control-plane
+    count: 0
+  - name: dark-factory-gateway
+    count: 0
+patches:
+  # the sandbox namespace and the cluster-scoped RBAC come from the platform
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: dark-factory-sandboxes
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: dark-factory-dark-factory-sandbox-ns-reader
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: dark-factory-dark-factory-sandbox-ns-reader
+  # placement: amd64 nodes
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: dark-factory-control-plane
+        namespace: dark-factory
+      spec:
+        template:
+          spec:
+            nodeSelector:
+              kubernetes.io/arch: amd64
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: dark-factory-gateway
+        namespace: dark-factory
+      spec:
+        template:
+          spec:
+            nodeSelector:
+              kubernetes.io/arch: amd64
+  - patch: |-
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: dark-factory-migrate
+        namespace: dark-factory
+      spec:
+        template:
+          spec:
+            nodeSelector:
+              kubernetes.io/arch: amd64

@@ -1,0 +1,8 @@
+Dark Factory
+https://github.com/prskr/dark-factory
+Applicable upstream notices are preserved.
+License: AGPL-3.0-only, see LICENSE in this directory (upstream docs/adr/0084-agpl-for-the-application-apache-for-contracts-and-plugin-sdk.md).
+License text: upstream LICENSE at tag v2026.12.6.
+Release: v2026.12.6 8d7b10e541b1da521139d4babbb1fb030fe9c5ba
+Chart: ghcr.io/prskr/dark-factory/charts/dark-factory:2026.12.6@sha256:7279d929ac149458fefcc4e6a5b4e9301f418d5a39c69dd8c680afd63da11b0a
+Modified by this repository: the kustomize patches in kustomization.yaml of this directory; last changed 2026-12-21

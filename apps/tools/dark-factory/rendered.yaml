@@ -1,0 +1,1199 @@
+---
+# Source: dark-factory/templates/sandbox-namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dark-factory-sandboxes
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    kubernetes.io/metadata.name: dark-factory-sandboxes
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+
+---
+# Source: dark-factory/templates/netpol.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dark-factory-control-plane
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dark-factory
+      app.kubernetes.io/instance: dark-factory
+      app.kubernetes.io/component: control-plane
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dark-factory-sandboxes
+      ports:
+        - protocol: TCP
+          port: 9443
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: dark-factory
+              app.kubernetes.io/instance: dark-factory
+              app.kubernetes.io/component: gateway
+      ports:
+        - protocol: TCP
+          port: 9444
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8080
+    
+
+---
+# Source: dark-factory/templates/netpol.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dark-factory-gateway
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: gateway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dark-factory
+      app.kubernetes.io/instance: dark-factory
+      app.kubernetes.io/component: gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dark-factory-sandboxes
+      ports:
+        - protocol: TCP
+          port: 3128
+        - protocol: TCP
+          port: 8443
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: dark-factory
+              app.kubernetes.io/instance: dark-factory
+              app.kubernetes.io/component: control-plane
+      ports:
+        - protocol: TCP
+          port: 9444
+    
+
+---
+# Source: dark-factory/templates/sandbox-namespace.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: dark-factory-sandboxes
+  annotations:
+    ignore-check.kube-linter.io/dangling-networkpolicy: "sandbox pods are created at runtime"
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+
+---
+# Source: dark-factory/templates/sandbox-namespace.yaml
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: dark-factory-sandbox-quota
+  namespace: dark-factory-sandboxes
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+spec:
+  hard:
+    pods: "2"
+    requests.cpu: "1"
+    requests.memory: "2Gi"
+    limits.cpu: "3"
+    limits.memory: "3Gi"
+    requests.storage: "40Gi"
+    persistentvolumeclaims: "4"
+
+---
+# Source: dark-factory/templates/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dark-factory-control-plane
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+automountServiceAccountToken: true
+
+---
+# Source: dark-factory/templates/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dark-factory-gateway
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: gateway
+automountServiceAccountToken: false
+
+---
+# Source: dark-factory/templates/sandbox-namespace.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dark-factory-sandbox
+  namespace: dark-factory-sandboxes
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: sandbox
+automountServiceAccountToken: false
+
+---
+# Source: dark-factory/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dark-factory-config
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+data:
+  config.yaml: |
+    instanceName: "dark-factory"
+    publicUrl: "https://dark-factory.lan.chill-town.de"
+    database:
+      host: "dark-factory-db-rw.dark-factory.svc"
+      port: 5432
+      database: "dark_factory"
+      user: "dark_factory_app"
+      passwordFile: /run/secrets/db-app/password
+      schema: "dark_factory"
+      maxConnections: 16
+    server:
+      httpPort: 8080
+      healthPort: 8081
+      agentPort: 9443
+      internalGrpcPort: 9444
+    gateway:
+      proxyPort: 3128
+      gitPort: 8443
+      gitHost: "dark-factory-gateway.dark-factory.svc"
+      mirrorDir: "/var/lib/dark-factory/git-mirrors"
+      maxPushSizeBytes: 268435456
+      internalGrpcPort: 9444
+      healthPort: 8081
+      controlPlaneHost: "dark-factory-control-plane"
+      identity: "dark-factory-gateway"
+      headlessService: "dark-factory-gateway-headless.dark-factory.svc"
+      bufferSize: 10000
+      bufferMaxAgeSeconds: 3600
+      holdSeconds: 60
+      blockedCidrs: []
+    sandbox:
+      logLevel: "warn"
+      landlock: "disabled"
+      gitNetworkTimeoutSeconds: 1800
+      namespace: "dark-factory-sandboxes"
+      instanceNamespace: "dark-factory"
+      serviceAccountName: "dark-factory-sandbox"
+      storageClass: "local-path"
+      pvcSize: "10Gi"
+      readOnlyDataSizeLimit: "5Gi"
+      runtimeClassName: "gvisor"
+      issuerName: "dark-factory-ca"
+      issuerKind: "ClusterIssuer"
+      issuerGroup: "cert-manager.io"
+      certificateDuration: "6h"
+      certificateRenewBefore: "2h"
+      runtimeImage: "ghcr.io/prskr/dark-factory/runtime:2026.12.6@sha256:ba1d08824adf2a2884f3968db76863af169227acda1be5066ab3b5430d8213fc"
+      clusterDomain: "cluster.local"
+      controlPlaneServiceName: "dark-factory-control-plane"
+      gatewayServiceName: "dark-factory-gateway"
+      controlPlaneTlsServerName: "dark-factory-control-plane"
+      resources:
+        requests:
+          "cpu": "500m"
+          "ephemeral-storage": "1Gi"
+          "memory": "1Gi"
+        limits:
+          "cpu": "1500m"
+          "ephemeral-storage": "5Gi"
+          "memory": "1536Mi"
+    runs:
+      keepAliveSeconds: 600
+      chatKeepAliveSeconds: 1800
+      maxConcurrent: 1
+      maxConcurrentChats: 1
+      maxAutoResumes: 3
+    scheduling:
+      tickMillis: 5000
+      resumeBackoffSeconds: 120
+      forgeRetryBaseSeconds: 30
+    tasks:
+      maxDepth: 5
+      maxOpenSubtasks: 10
+    artifacts:
+      maxTextBytes: 1048576
+      maxImageBytes: 3932160
+      maxPerTask: 50
+    volumes:
+      retainAfterCloseSeconds: 86400
+      idleTtlSeconds: 604800
+    network:
+      allowPlainHttp: false
+    web:
+      showHiddenBlocks: false
+      codeTheme:
+        light: "InspiredGitHub"
+        dark: "base16-ocean.dark"
+    harness:
+      claudeCode:
+        image: "ghcr.io/prskr/dark-factory/claude-harness@sha256:fdca9a62b467471dd34423ad3e7ea9874e472bb0ef57b8f53e044241b0660f9f"
+      opencode:
+        image: "ghcr.io/prskr/dark-factory/opencode-harness:2.5.1@sha256:295ee6cb0ec6cd86eac8ecbf0d750c0881c6c0bbb00b4466cb89511bddd1cb23"
+      mistralVibe:
+        image: "ghcr.io/prskr/dark-factory/mistral-vibe-harness@sha256:afde349c30b26f7a5ce69fdb3e3032ee9b4a279cef37b4e0bc3cba021720f1f5"
+    auth:
+      issuerUrl: "https://auth.lan.chill-town.de/application/o/dark-factory/"
+      clientId: "dark-factory"
+      clientSecretFile: /run/secrets/oidc/client-secret
+      rolesClaim: "groups"
+    clusterTargets:
+      anyNamespace: false
+      namespaces: []
+    
+    plugins:
+      "github":
+        path: "/plugins/github/plugin.wasm"
+        callTimeoutSeconds: 30
+        memoryMib: 64
+        settings: {}
+        hosts: [{"apiUrl":"https://api.github.com","host":"github.com"}]
+        authScheme: "bearer"
+        webhookSecret:
+          ref: "k8s://dark-factory-webhook-github/secret"
+          generate: true
+    
+    secretStore:
+      cacheTtlSeconds: 30
+    dataKey:
+      id: 1
+      algorithm: xchacha20poly1305
+    lifecycleEvents:
+      signingKeyFile: /run/secrets/lifecycle-events/tls.key
+    agent:
+      tls:
+        certFile: /etc/dark-factory/tls/tls.crt
+        keyFile: /etc/dark-factory/tls/tls.key
+        clientCaFile: /etc/dark-factory/tls/ca.crt
+
+---
+# Source: dark-factory/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: dark-factory-dark-factory-sandbox-ns-reader
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["dark-factory-sandboxes"]
+    verbs: ["get"]
+
+---
+# Source: dark-factory/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: dark-factory-dark-factory-sandbox-ns-reader
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: dark-factory-dark-factory-sandbox-ns-reader
+subjects:
+  - kind: ServiceAccount
+    name: dark-factory-control-plane
+    namespace: dark-factory
+
+---
+# Source: dark-factory/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dark-factory-control-plane-sandbox
+  namespace: dark-factory-sandboxes
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+rules:
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["create", "get", "list", "watch", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["create", "get", "list", "watch", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+
+---
+# Source: dark-factory/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dark-factory-control-plane-instance
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "create", "update"]
+  - apiGroups: [""]
+    resources: ["secrets", "services"]
+    verbs: ["get"]
+  # The control plane creates the generated webhook Secrets, the persona signing keys
+  # (`df-persona-key-<id>`) and the data keys (`df-db-key-<id>`), replaces a signing key when a
+  # board member rotates it, and deletes a data key it discards (`dataKey.discardUnreadable`).
+  # None of the verbs can be limited by name: the ids are not known in advance.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "update", "delete"]
+
+---
+# Source: dark-factory/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dark-factory-control-plane-sandbox
+  namespace: dark-factory-sandboxes
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+  annotations:
+    ignore-check.kube-linter.io/access-to-create-pods: "the control plane creates one Pod per run in the sandbox namespace (PSA restricted)"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dark-factory-control-plane-sandbox
+subjects:
+  - kind: ServiceAccount
+    name: dark-factory-control-plane
+    namespace: dark-factory
+
+---
+# Source: dark-factory/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dark-factory-control-plane-instance
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dark-factory-control-plane-instance
+subjects:
+  - kind: ServiceAccount
+    name: dark-factory-control-plane
+    namespace: dark-factory
+
+---
+# Source: dark-factory/templates/control-plane-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: dark-factory-control-plane
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/component: control-plane
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+    - name: agent-grpc
+      port: 9443
+      targetPort: agent-grpc
+      protocol: TCP
+    - name: internal-grpc
+      port: 9444
+      targetPort: internal-grpc
+      protocol: TCP
+    - name: metrics
+      port: 9464
+      targetPort: metrics
+      protocol: TCP
+
+---
+# Source: dark-factory/templates/gateway-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: dark-factory-gateway
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: gateway
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/component: gateway
+  ports:
+    - name: proxy
+      port: 3128
+      targetPort: proxy
+      protocol: TCP
+    - name: git
+      port: 8443
+      targetPort: git
+      protocol: TCP
+    - name: internal-grpc
+      port: 9444
+      targetPort: internal-grpc
+      protocol: TCP
+    - name: metrics
+      port: 9464
+      targetPort: metrics
+      protocol: TCP
+
+---
+# Source: dark-factory/templates/gateway-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: dark-factory-gateway-headless
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: gateway
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/component: gateway
+  ports:
+    - name: internal-grpc
+      port: 9444
+      targetPort: internal-grpc
+      protocol: TCP
+
+---
+# Source: dark-factory/templates/control-plane-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dark-factory-control-plane
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dark-factory
+      app.kubernetes.io/instance: dark-factory
+      app.kubernetes.io/component: control-plane
+  template:
+    metadata:
+      annotations:
+        checksum/config: b4319bfaddce705706b40eefe37f24e97a6fb6aebf62b48a5fb12ed288505e79
+      labels:
+        helm.sh/chart: dark-factory-2026.12.6
+        app.kubernetes.io/name: dark-factory
+        app.kubernetes.io/instance: dark-factory
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: dark-factory
+        app.kubernetes.io/version: "2026.12.6"
+        app.kubernetes.io/component: control-plane
+    spec:
+      serviceAccountName: dark-factory-control-plane
+      automountServiceAccountToken: true
+      # 10 s above SHUTDOWN_GRACE (30 s, crates/dark-factory/src/main.rs): the supervisor gives up
+      # before the kubelet sends SIGKILL.
+      terminationGracePeriodSeconds: 40
+      
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/component: control-plane
+                    app.kubernetes.io/instance: dark-factory
+                    app.kubernetes.io/name: dark-factory
+                matchLabelKeys:
+                - pod-template-hash
+                topologyKey: kubernetes.io/hostname
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: control-plane
+          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.6@sha256:2d1af9a96497bfa29d128315acfe7b401028f6334028b851887ef5d00783f52c"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DF_LOG_FORMAT
+              value: "text"
+            - name: RUST_LOG
+              value: "info"
+            - name: OTEL_SERVICE_NAME
+              value: "dark-factory-control-plane"
+            - name: OTEL_METRICS_EXPORTER
+              value: "prometheus"
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: "9464"
+            - name: OTEL_TRACES_EXPORTER
+              value: "none"
+          args:
+            - "--config"
+            - "/etc/dark-factory/config.yaml"
+            - "serve"
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: agent-grpc
+              containerPort: 9443
+              protocol: TCP
+            - name: internal-grpc
+              containerPort: 9444
+              protocol: TCP
+            - name: health
+              containerPort: 8081
+              protocol: TCP
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            # Above READY_TIMEOUT (2 s, df-web): the kubelet gets the 503 instead of a timeout.
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/dark-factory
+              readOnly: true
+            - name: db-app-secret
+              mountPath: /run/secrets/db-app
+              readOnly: true
+            - name: oidc-secret
+              mountPath: /run/secrets/oidc
+              readOnly: true
+            - name: tls
+              mountPath: /etc/dark-factory/tls
+              readOnly: true
+            - name: lifecycle-events-key
+              mountPath: /run/secrets/lifecycle-events
+              readOnly: true
+            - name: plugin-github
+              mountPath: /plugins/github
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: dark-factory-config
+            items:
+              - key: config.yaml
+                path: config.yaml
+        - name: db-app-secret
+          secret:
+            secretName: dark-factory-db-app
+            items:
+              - key: password
+                path: password
+        - name: oidc-secret
+          secret:
+            secretName: dark-factory-oidc
+            optional: true
+            items:
+              - key: client-secret
+                path: client-secret
+        - name: tls
+          secret:
+            secretName: dark-factory-control-plane-tls
+        - name: lifecycle-events-key
+          secret:
+            secretName: dark-factory-lifecycle-events-key
+            items:
+              - key: tls.key
+                path: tls.key
+        - name: plugin-github
+          image:
+            reference: "ghcr.io/prskr/dark-factory/plugin-github:2026.12.6@sha256:d9be72e93690504fb45972c21b8aecc941d12e8e9792c28fbca6a5a10690b003"
+            pullPolicy: IfNotPresent
+
+---
+# Source: dark-factory/templates/gateway-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dark-factory-gateway
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: gateway
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dark-factory
+      app.kubernetes.io/instance: dark-factory
+      app.kubernetes.io/component: gateway
+  template:
+    metadata:
+      annotations:
+        checksum/config: b4319bfaddce705706b40eefe37f24e97a6fb6aebf62b48a5fb12ed288505e79
+      labels:
+        helm.sh/chart: dark-factory-2026.12.6
+        app.kubernetes.io/name: dark-factory
+        app.kubernetes.io/instance: dark-factory
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: dark-factory
+        app.kubernetes.io/version: "2026.12.6"
+        app.kubernetes.io/component: gateway
+    spec:
+      serviceAccountName: dark-factory-gateway
+      automountServiceAccountToken: false
+      
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/component: gateway
+                    app.kubernetes.io/instance: dark-factory
+                    app.kubernetes.io/name: dark-factory
+                matchLabelKeys:
+                - pod-template-hash
+                topologyKey: kubernetes.io/hostname
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.6@sha256:2d1af9a96497bfa29d128315acfe7b401028f6334028b851887ef5d00783f52c"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DF_LOG_FORMAT
+              value: "text"
+            - name: RUST_LOG
+              value: "info"
+            - name: OTEL_SERVICE_NAME
+              value: "dark-factory-gateway"
+            - name: OTEL_METRICS_EXPORTER
+              value: "prometheus"
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: "9464"
+            - name: OTEL_TRACES_EXPORTER
+              value: "none"
+          args:
+            - "--config"
+            - "/etc/dark-factory/config.yaml"
+            - "gateway"
+          ports:
+            - name: proxy
+              containerPort: 3128
+              protocol: TCP
+            - name: git
+              containerPort: 8443
+              protocol: TCP
+            - name: internal-grpc
+              containerPort: 9444
+              protocol: TCP
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+            - name: health
+              containerPort: 8081
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/dark-factory
+              readOnly: true
+            - name: tls
+              mountPath: /etc/dark-factory/tls
+              readOnly: true
+            - name: git-mirrors
+              mountPath: /var/lib/dark-factory/git-mirrors
+      volumes:
+        - name: config
+          configMap:
+            name: dark-factory-config
+            items:
+              - key: config.yaml
+                path: config.yaml
+        - name: tls
+          secret:
+            secretName: dark-factory-gateway-tls
+        - name: git-mirrors
+          emptyDir:
+            sizeLimit: "10Gi"
+
+---
+# Source: dark-factory/templates/certs.yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dark-factory-control-plane-tls
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+spec:
+  secretName: dark-factory-control-plane-tls
+  duration: 2160h
+  renewBefore: 360h
+  commonName: dark-factory-control-plane
+  dnsNames:
+    - dark-factory-control-plane
+    - dark-factory-control-plane.dark-factory.svc
+    - dark-factory-control-plane.dark-factory.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+  issuerRef:
+    name: dark-factory-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+
+---
+# Source: dark-factory/templates/certs.yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dark-factory-gateway-tls
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: gateway
+spec:
+  secretName: dark-factory-gateway-tls
+  duration: 2160h
+  renewBefore: 360h
+  commonName: dark-factory-gateway
+  dnsNames:
+    - dark-factory-gateway
+    - dark-factory-gateway.dark-factory
+    - dark-factory-gateway.dark-factory.svc
+    - dark-factory-gateway.dark-factory.svc.cluster.local
+    - "*.dark-factory-gateway-headless.dark-factory.svc.cluster.local"
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+  issuerRef:
+    name: dark-factory-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+
+---
+# Source: dark-factory/templates/lifecycle-events.yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dark-factory-lifecycle-events
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: control-plane
+spec:
+  secretName: dark-factory-lifecycle-events-key
+  duration: 2160h
+  renewBefore: 360h
+  commonName: dark-factory-lifecycle-events
+  privateKey:
+    algorithm: Ed25519
+    encoding: PKCS8
+    rotationPolicy: Never
+  issuerRef:
+    name: dark-factory-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# Source: dark-factory/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dark-factory-migrate-config
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: migrate
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+data:
+  migrate-config.yaml: |
+    instanceName: "dark-factory"
+    database:
+      host: "dark-factory-db-rw.dark-factory.svc"
+      port: 5432
+      database: "dark_factory"
+      user: "dark_factory_owner"
+      passwordFile: /run/secrets/db-owner/password
+      schema: "dark_factory"
+      maxConnections: 2
+      migrate:
+        appRole: "dark_factory_app"
+        manageAppRole: false
+    server:
+      httpPort: 8080
+      agentPort: 9443
+      internalGrpcPort: 9444
+    gateway:
+      proxyPort: 3128
+      internalGrpcPort: 9444
+      healthPort: 8081
+    sandbox:
+      logLevel: "warn"
+      landlock: "disabled"
+      gitNetworkTimeoutSeconds: 1800
+      namespace: "dark-factory-sandboxes"
+      instanceNamespace: "dark-factory"
+      serviceAccountName: "dark-factory-sandbox"
+      storageClass: "local-path"
+      pvcSize: "10Gi"
+      readOnlyDataSizeLimit: "5Gi"
+      runtimeClassName: "gvisor"
+      issuerName: "dark-factory-ca"
+      issuerKind: "ClusterIssuer"
+      issuerGroup: "cert-manager.io"
+      certificateDuration: "6h"
+      certificateRenewBefore: "2h"
+      runtimeImage: "ghcr.io/prskr/dark-factory/runtime:2026.12.6@sha256:ba1d08824adf2a2884f3968db76863af169227acda1be5066ab3b5430d8213fc"
+      clusterDomain: "cluster.local"
+      controlPlaneServiceName: "dark-factory-control-plane"
+      gatewayServiceName: "dark-factory-gateway"
+      controlPlaneTlsServerName: "dark-factory-control-plane"
+      resources:
+        requests:
+          "cpu": "500m"
+          "ephemeral-storage": "1Gi"
+          "memory": "1Gi"
+        limits:
+          "cpu": "1500m"
+          "ephemeral-storage": "5Gi"
+          "memory": "1536Mi"
+    runs:
+      chatKeepAliveSeconds: 1800
+
+---
+# Source: dark-factory/templates/migrate-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dark-factory-migrate
+  namespace: dark-factory
+  labels:
+    helm.sh/chart: dark-factory-2026.12.6
+    app.kubernetes.io/name: dark-factory
+    app.kubernetes.io/instance: dark-factory
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: dark-factory
+    app.kubernetes.io/version: "2026.12.6"
+    app.kubernetes.io/component: migrate
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+    # Failed Jobs are kept for debugging; probes do not apply to a run-to-completion Job.
+    ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "failed hooks are kept for debugging"
+    ignore-check.kube-linter.io/no-liveness-probe: "run-to-completion Job"
+    ignore-check.kube-linter.io/no-readiness-probe: "run-to-completion Job"
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        helm.sh/chart: dark-factory-2026.12.6
+        app.kubernetes.io/name: dark-factory
+        app.kubernetes.io/instance: dark-factory
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: dark-factory
+        app.kubernetes.io/version: "2026.12.6"
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.6@sha256:2d1af9a96497bfa29d128315acfe7b401028f6334028b851887ef5d00783f52c"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DF_LOG_FORMAT
+              value: "text"
+            - name: RUST_LOG
+              value: "info"
+          args:
+            - "--config"
+            - "/etc/dark-factory/migrate-config.yaml"
+            - "migrate"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/dark-factory
+              readOnly: true
+            - name: db-owner-secret
+              mountPath: /run/secrets/db-owner
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: dark-factory-migrate-config
+            items:
+              - key: migrate-config.yaml
+                path: migrate-config.yaml
+        - name: db-owner-secret
+          secret:
+            secretName: dark-factory-db-owner
+            items:
+              - key: password
+                path: password
+
