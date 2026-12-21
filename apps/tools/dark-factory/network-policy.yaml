@@ -1,0 +1,233 @@
+# The control plane: ingress for the UI (gateway entity), the sandboxes' agent port, the gateway's internal port and Prometheus; egress to the
+# API server, the database, the gateway, the forge API, and, for sign-in by LAN name, the gateway entity and the identity server. A request for a
+# LAN name goes through the gateway's proxy, which connects to the backend with this policy: the identity server's port is listed.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: control-plane
+  namespace: dark-factory
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: dark-factory
+      app.kubernetes.io/component: control-plane
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: dark-factory-sandboxes
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: dark-factory
+            app.kubernetes.io/component: gateway
+      toPorts:
+        - ports:
+            - port: "9444"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - port: "9464"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: dark-factory-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: dark-factory
+            app.kubernetes.io/component: gateway
+      toPorts:
+        - ports:
+            - port: "9444"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: api.github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+          serverNames:
+            - auth.lan.chill-town.de
+    - toServices:
+        - k8sService:
+            namespace: gateway
+            serviceName: cilium-gateway-homelab
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+          serverNames:
+            - auth.lan.chill-town.de
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+---
+# The gateway: ingress from the sandboxes (proxy and git ports), the control plane and Prometheus; egress to the control plane, the forge host for
+# the git proxy and, for model calls by LAN name, the gateway entity and the model gateway (same reason as in the control plane's policy).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gateway
+  namespace: dark-factory
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: dark-factory
+      app.kubernetes.io/component: gateway
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: dark-factory-sandboxes
+      toPorts:
+        - ports:
+            - port: "3128"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: dark-factory
+            app.kubernetes.io/component: control-plane
+      toPorts:
+        - ports:
+            - port: "9444"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - port: "9464"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: dark-factory
+            app.kubernetes.io/component: control-plane
+      toPorts:
+        - ports:
+            - port: "9444"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+          serverNames:
+            - llm.lan.chill-town.de
+    - toServices:
+        - k8sService:
+            namespace: gateway
+            serviceName: cilium-gateway-homelab
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+          serverNames:
+            - llm.lan.chill-town.de
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: agentgateway
+            app.kubernetes.io/name: agentgateway
+      toPorts:
+        - ports:
+            - port: "4000"
+              protocol: TCP
+---
+# The sandbox namespace: sandboxes reach the control plane's agent port and the gateway's proxy and git ports; the deny rule caps every policy of the
+# namespace, so no other policy can open a path to a node, the API server, the outside or any namespace but `dark-factory`.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: sandbox-guard
+  namespace: dark-factory-sandboxes
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: dark-factory
+            app.kubernetes.io/name: dark-factory
+            app.kubernetes.io/component: control-plane
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: dark-factory
+            app.kubernetes.io/name: dark-factory
+            app.kubernetes.io/component: gateway
+      toPorts:
+        - ports:
+            - port: "3128"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP
+  egressDeny:
+    - toEntities:
+        - world
+        - host
+        - remote-node
+        - kube-apiserver
+        - ingress
+        - health
+        - unmanaged
+    - toEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - dark-factory

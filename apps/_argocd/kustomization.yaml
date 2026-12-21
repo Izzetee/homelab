@@ -40,6 +40,8 @@ resources:
   - wiki.yaml
   - penpot.yaml
   - pipimink.yaml
+  - dark-factory-db.yaml
+  - dark-factory.yaml
   - blocky.yaml
   - hl-access.yaml
   - trivy-operator.yaml

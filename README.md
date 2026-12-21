@@ -101,3 +101,5 @@ Routine dependency updates flow through Renovate; low-risk classes merge automat
 ## License
 
 [Apache-2.0](LICENSE)
+
+A directory with its own LICENSE and NOTICE follows them for the third-party files they name.

@@ -1,0 +1,42 @@
+# The PostgreSQL 18 database of Dark Factory (CloudNativePG). The operator creates the services `dark-factory-db-rw` and `dark-factory-db-r`.
+# The owner role and the application role come from the Secrets of external-secrets.yaml; the chart is set to leave role management to the cluster.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: dark-factory-db
+  namespace: dark-factory
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie@sha256:5827829071060876c4029650c04183e4ee562da3ebb9e88c914d67c8dc8669d6
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: dark_factory
+      owner: dark_factory_owner
+      secret:
+        name: dark-factory-db-owner
+      encoding: UTF8
+      localeCollate: en_US.utf8
+      localeCType: en_US.utf8
+      postInitApplicationSQL:
+        - CREATE SCHEMA IF NOT EXISTS dark_factory AUTHORIZATION dark_factory_owner
+  managed:
+    roles:
+      - name: dark_factory_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: dark-factory-db-app
+  storage:
+    size: 5Gi
+    storageClass: local-path-retain
+  affinity:
+    nodeSelector:
+      kubernetes.io/arch: amd64
+      kubernetes.io/hostname: k3s-agent-2
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
