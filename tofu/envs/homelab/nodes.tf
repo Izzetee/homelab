@@ -52,6 +52,7 @@ locals {
       memory_mib  = 10240
       disk_gb     = 80
       mac_address = "BC:24:11:6E:DC:F8"
+      firewall    = true
     }
   }
 }

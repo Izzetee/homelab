@@ -16,4 +16,5 @@ module "vm" {
   mac_address    = each.value.mac_address
   import_from    = local.image_volume
   ssh_public_key = var.ssh_public_key
+  firewall       = try(each.value.firewall, false)
 }
