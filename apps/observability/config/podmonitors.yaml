@@ -144,6 +144,26 @@ spec:
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
+  name: cnpg-dark-factory
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - dark-factory
+  selector:
+    matchLabels:
+      cnpg.io/podRole: instance
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s
+      relabelings:
+        - action: replace
+          targetLabel: job
+          replacement: cnpg
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
   name: cnpg-operator
   namespace: monitoring
 spec:

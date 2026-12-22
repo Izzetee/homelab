@@ -1,0 +1,66 @@
+# Dark Factory: token use of its gateway client against the daily bucket (a rolling 24 h estimate from agentgateway's metrics, every token
+# type counted), denied egress, inference errors, failed runs, sandbox OOM kills, node pressure, dropped usage records.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-dark-factory
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab-dark-factory
+      rules:
+        - alert: DarkFactoryTokenBudget
+          expr: sum(increase(agentgateway_gen_ai_client_token_usage_sum{client="dark-factory"}[24h])) >= 8000000
+          labels:
+            severity: critical
+          annotations:
+            summary: "Dark Factory token use over the last 24 h (rolling estimate, not the bucket balance) reached the critical level"
+        - alert: DarkFactoryTokenBudget
+          expr: sum(increase(agentgateway_gen_ai_client_token_usage_sum{client="dark-factory"}[24h])) >= 5000000
+          labels:
+            severity: warning
+          annotations:
+            summary: "Dark Factory token use over the last 24 h (rolling estimate, not the bucket balance) reached the warning level"
+        - alert: DarkFactoryEgressDenied
+          expr: sum(increase(df_gateway_connections_total{decision="denied"}[15m])) > 20
+          labels:
+            severity: warning
+          annotations:
+            summary: "The Dark Factory gateway denied more than 20 connections in 15 minutes"
+        - alert: DarkFactoryInferenceErrors
+          expr: sum(rate(df_gateway_inference_requests_total{status_class=~"5xx|error"}[15m])) / sum(rate(df_gateway_inference_requests_total[15m])) > 0.2 and sum(increase(df_gateway_inference_requests_total[15m])) >= 5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "More than 20 % of the Dark Factory inference requests end in an error"
+        - alert: DarkFactoryRunsFailing
+          expr: sum(increase(df_runs_ended_total{outcome="failed"}[6h])) / sum(increase(df_runs_ended_total[6h])) > 0.5 and sum(increase(df_runs_ended_total[6h])) >= 3
+          labels:
+            severity: warning
+          annotations:
+            summary: "More than half of the Dark Factory runs of the last 6 hours failed"
+        - alert: DarkFactorySandboxOOMKilled
+          expr: max(max_over_time(kube_pod_container_status_terminated_reason{namespace="dark-factory-sandboxes",reason="OOMKilled"}[15m])) > 0 or max(max_over_time(kube_pod_container_status_last_terminated_reason{namespace="dark-factory-sandboxes",reason="OOMKilled"}[15m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "A Dark Factory sandbox container was killed for running out of memory"
+        - alert: DarkFactoryNodePressure
+          expr: max by (condition) (kube_node_status_condition{node="k3s-df-1",condition=~"MemoryPressure|DiskPressure|PIDPressure",status="true"}) == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The Dark Factory node reports {{ $labels.condition }}"
+        - alert: DarkFactoryRecordsDropped
+          # one pair of terms per counter: increase() is reset-aware, and the `unless` term catches a series that did not exist an hour ago (it starts at its first value)
+          expr: >-
+            sum(increase(df_gateway_inference_usage_dropped_total[1h])) > 0
+            or sum(increase(df_gateway_mcp_calls_dropped_total[1h])) > 0
+            or sum(df_gateway_inference_usage_dropped_total unless df_gateway_inference_usage_dropped_total offset 1h) > 0
+            or sum(df_gateway_mcp_calls_dropped_total unless df_gateway_mcp_calls_dropped_total offset 1h) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "The Dark Factory gateway dropped usage or tool-call records in the last hour"

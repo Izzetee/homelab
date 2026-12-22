@@ -76,6 +76,64 @@ alloy:
           expression = "(eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})"
           replace    = "REDACTED"
         }
+        // Dark Factory lines (after the replacements above, so labels and metadata come from the redacted line): JSON fields are
+        // parsed, agent runtime lines and lines with tool input, titles or message text are dropped, the error excerpt and the
+        // request path of the gateway's own lines are replaced, `project` becomes a label when present, the task key becomes
+        // structured metadata. Lines that are not JSON pass unchanged.
+        stage.match {
+          selector = "{namespace=~\"dark-factory|dark-factory-sandboxes\"}"
+          stage.json {
+            expressions = {
+              target   = "target",
+              project  = "fields.project",
+              task_key = "fields.task_key",
+              input    = "fields.input",
+              title    = "fields.title",
+              text     = "fields.text",
+            }
+          }
+          stage.drop {
+            source              = "target"
+            expression          = "^factory_agent"
+            drop_counter_reason = "dark_factory_content"
+          }
+          stage.drop {
+            source              = "input"
+            expression          = "(?s).+"
+            drop_counter_reason = "dark_factory_content"
+          }
+          stage.drop {
+            source              = "title"
+            expression          = "(?s).+"
+            drop_counter_reason = "dark_factory_content"
+          }
+          stage.drop {
+            source              = "text"
+            expression          = "(?s).+"
+            drop_counter_reason = "dark_factory_content"
+          }
+          stage.match {
+            selector = "{app=\"dark-factory\"}"
+            stage.replace {
+              expression = "\"excerpt\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""
+              replace    = "REDACTED"
+            }
+            stage.replace {
+              expression = "\"path\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""
+              replace    = "REDACTED"
+            }
+          }
+          stage.labels {
+            values = {
+              project = "",
+            }
+          }
+          stage.structured_metadata {
+            values = {
+              task_key = "",
+            }
+          }
+        }
         forward_to = [loki.write.default.receiver]
       }
 
@@ -91,6 +149,24 @@ alloy:
         }
         http {
           endpoint = "0.0.0.0:4318"
+        }
+        output {
+          traces = [otelcol.processor.filter.dark_factory.input]
+        }
+      }
+
+      // Spans of the Dark Factory services (service.name starting with dark-factory-): span events and health-probe spans are
+      // dropped before storage. Spans of other senders pass unchanged. An evaluation error rejects the request, it never passes
+      // the data unfiltered.
+      otelcol.processor.filter "dark_factory" {
+        error_mode = "propagate"
+        traces {
+          span = [
+            "IsMatch(resource.attributes[\"service.name\"], \"^dark-factory-\") and (attributes[\"http.route\"] == \"/healthz\" or attributes[\"http.route\"] == \"/readyz\")",
+          ]
+          spanevent = [
+            "IsMatch(resource.attributes[\"service.name\"], \"^dark-factory-\")",
+          ]
         }
         output {
           traces = [otelcol.processor.batch.default.input]

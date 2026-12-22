@@ -15,6 +15,7 @@ resources:
   - rules/homelab-object-storage.yaml
   - rules/homelab-agentgateway.yaml
   - rules/homelab-dns.yaml
+  - rules/homelab-dark-factory.yaml
   - rules/homelab-vulnerabilities.yaml
   - dashboards/homelab-overview.yaml
   - dashboards/certificates.yaml
@@ -28,3 +29,4 @@ resources:
   - dashboards/hosts.yaml
   - dashboards/host-detail.yaml
   - dashboards/vulnerabilities.yaml
+  - dashboards/dark-factory.yaml
