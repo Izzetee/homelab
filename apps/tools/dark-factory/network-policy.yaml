@@ -1,6 +1,6 @@
 # The control plane: ingress for the UI (gateway entity), the sandboxes' agent port, the gateway's internal port and Prometheus; egress to the
 # API server, the database, the gateway, the forge API, and, for sign-in by LAN name, the gateway entity and the identity server. A request for a
-# LAN name goes through the gateway's proxy, which connects to the backend with this policy: the identity server's port is listed.
+# LAN name goes through the gateway's proxy, which connects to the backend with this policy: the identity server's port is listed. Spans go to the trace collector (Alloy, OTLP gRPC).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -99,9 +99,18 @@ spec:
         - ports:
             - port: "9000"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: alloy
+            app.kubernetes.io/instance: alloy
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP
 ---
 # The gateway: ingress from the sandboxes (proxy and git ports), the control plane and Prometheus; egress to the control plane, the forge host for
-# the git proxy and, for model calls by LAN name, the gateway entity and the model gateway (same reason as in the control plane's policy).
+# the git proxy and, for model calls by LAN name, the gateway entity and the model gateway (same reason as in the control plane's policy). Spans go to the trace collector (Alloy, OTLP gRPC).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -181,6 +190,15 @@ spec:
       toPorts:
         - ports:
             - port: "4000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: alloy
+            app.kubernetes.io/instance: alloy
+      toPorts:
+        - ports:
+            - port: "4317"
               protocol: TCP
 ---
 # The sandbox namespace: sandboxes reach the control plane's agent port and the gateway's proxy and git ports; the deny rule caps every policy of the
