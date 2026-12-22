@@ -1,0 +1,293 @@
+# promtool unit tests of homelab-dark-factory.yaml: per alert one firing case and one silent case; the token budget over several series, token types
+# and models, with a second client and without any series. The rule file list is replaced by the rendered rule files when the tests run.
+# Series use neutral labels. Token series step every 6 h: the values per step sum to one quarter of the 24 h total.
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+tests:
+  - name: token budget below half the bucket - no alert
+    interval: 6h
+    input_series:
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
+        values: '0+725000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="output",gen_ai_request_model="model-a"}'
+        values: '0+400000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-b"}'
+        values: '0+100000x5'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: DarkFactoryTokenBudget
+        exp_alerts: []
+  - name: token budget at half the bucket - warning
+    interval: 6h
+    input_series:
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
+        values: '0+750000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="output",gen_ai_request_model="model-a"}'
+        values: '0+400000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-b"}'
+        values: '0+100000x5'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: DarkFactoryTokenBudget
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Dark Factory token use over the last 24 h (rolling estimate, not the bucket balance) reached the warning level"}
+  - name: token budget at 80 percent of the bucket - warning and critical
+    interval: 6h
+    input_series:
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
+        values: '0+1200000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="output",gen_ai_request_model="model-a"}'
+        values: '0+600000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-b"}'
+        values: '0+200000x5'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: DarkFactoryTokenBudget
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "Dark Factory token use over the last 24 h (rolling estimate, not the bucket balance) reached the critical level"}
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Dark Factory token use over the last 24 h (rolling estimate, not the bucket balance) reached the warning level"}
+  - name: token use of another client over the budget - no alert
+    interval: 6h
+    input_series:
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="client-b",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
+        values: '0+5000000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
+        values: '0+0x5'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: DarkFactoryTokenBudget
+        exp_alerts: []
+  - name: no token series - no alert
+    interval: 6h
+    input_series:
+      - series: 'up{job="unrelated"}'
+        values: '1+0x5'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: DarkFactoryTokenBudget
+        exp_alerts: []
+  - name: many denied connections - egress warning
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_connections_total{decision="denied",reason="host-not-allowed"}'
+        values: '0+2x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: DarkFactoryEgressDenied
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "The Dark Factory gateway denied more than 20 connections in 15 minutes"}
+  - name: few denied connections - no egress alert
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_connections_total{decision="denied",reason="host-not-allowed"}'
+        values: '0+1x30'
+      - series: 'df_gateway_connections_total{decision="allowed",reason="host-allowed"}'
+        values: '0+10x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: DarkFactoryEgressDenied
+        exp_alerts: []
+  - name: half of the inference requests fail - inference warning
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_requests_total{status_class="5xx"}'
+        values: '0+1x40'
+      - series: 'df_gateway_inference_requests_total{status_class="2xx"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DarkFactoryInferenceErrors
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "More than 20 % of the Dark Factory inference requests end in an error"}
+  - name: inference requests succeed - no inference alert
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_requests_total{status_class="2xx"}'
+        values: '0+3x40'
+      - series: 'df_gateway_inference_requests_total{status_class="5xx"}'
+        values: '0+0x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DarkFactoryInferenceErrors
+        exp_alerts: []
+  - name: few inference requests all failing - no inference alert
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_requests_total{status_class="5xx"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 2'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DarkFactoryInferenceErrors
+        exp_alerts: []
+  - name: most runs failed - runs warning
+    interval: 15m
+    input_series:
+      - series: 'df_runs_ended_total{outcome="failed",project="project-a"}'
+        values: '0+1x32'
+      - series: 'df_runs_ended_total{outcome="completed",project="project-a"}'
+        values: '0+0x32'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: DarkFactoryRunsFailing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "More than half of the Dark Factory runs of the last 6 hours failed"}
+  - name: runs complete - no runs alert
+    interval: 15m
+    input_series:
+      - series: 'df_runs_ended_total{outcome="failed",project="project-a"}'
+        values: '0+0x32'
+      - series: 'df_runs_ended_total{outcome="completed",project="project-a"}'
+        values: '0+1x32'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: DarkFactoryRunsFailing
+        exp_alerts: []
+  - name: sandbox container killed for memory - OOM warning
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_terminated_reason{namespace="dark-factory-sandboxes",pod="pod-a",container="sandbox",reason="OOMKilled"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DarkFactorySandboxOOMKilled
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "A Dark Factory sandbox container was killed for running out of memory"}
+  - name: sandbox container not killed - no OOM alert
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_terminated_reason{namespace="dark-factory-sandboxes",pod="pod-a",container="sandbox",reason="OOMKilled"}'
+        values: '0+0x20'
+      - series: 'kube_pod_container_status_terminated_reason{namespace="other",pod="pod-b",container="app",reason="OOMKilled"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DarkFactorySandboxOOMKilled
+        exp_alerts: []
+  - name: memory pressure on the Dark Factory node - node warning
+    interval: 1m
+    input_series:
+      - series: 'kube_node_status_condition{node="k3s-df-1",condition="MemoryPressure",status="true"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DarkFactoryNodePressure
+        exp_alerts:
+          - exp_labels: {severity: warning, condition: MemoryPressure}
+            exp_annotations: {summary: "The Dark Factory node reports MemoryPressure"}
+  - name: no pressure on the Dark Factory node - no node alert
+    interval: 1m
+    input_series:
+      - series: 'kube_node_status_condition{node="k3s-df-1",condition="MemoryPressure",status="true"}'
+        values: '0+0x30'
+      - series: 'kube_node_status_condition{node="other-node",condition="DiskPressure",status="true"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DarkFactoryNodePressure
+        exp_alerts: []
+  - name: usage records dropped in the last hour - dropped warning
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_usage_dropped_total{reason="queue-full"}'
+        values: '0x60 1x30'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "The Dark Factory gateway dropped usage or tool-call records in the last hour"}
+  - name: dropped counter restarts and then drops a record - dropped warning
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_usage_dropped_total{reason="queue-full"}'
+        values: '5x60 0 1x29'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "The Dark Factory gateway dropped usage or tool-call records in the last hour"}
+  - name: dropped counter restarts without a new drop - no dropped alert
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_usage_dropped_total{reason="queue-full"}'
+        values: '5x60 0x30'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts: []
+  - name: dropped counter first appears with a record - dropped warning, then quiet once the hour has passed
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_mcp_calls_dropped_total{reason="queue-full"}'
+        values: '_x60 2x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "The Dark Factory gateway dropped usage or tool-call records in the last hour"}
+      - eval_time: 140m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts: []
+  - name: dropped counter first appears at zero - no dropped alert
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_mcp_calls_dropped_total{reason="queue-full"}'
+        values: '_x60 0x30'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts: []
+  - name: no dropped counter series - no dropped alert
+    interval: 1m
+    input_series:
+      - series: 'up{job="unrelated"}'
+        values: '1x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts: []
+  - name: first drop of one counter while the other counter already existed - dropped warning
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_usage_dropped_total{reason="queue-full"}'
+        values: '0x80'
+      - series: 'df_gateway_mcp_calls_dropped_total{reason="queue-full"}'
+        values: '_x79 2'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "The Dark Factory gateway dropped usage or tool-call records in the last hour"}
+  - name: both dropped counters rising with equal labels - one dropped warning
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_usage_dropped_total{reason="queue-full"}'
+        values: '0+1x90'
+      - series: 'df_gateway_mcp_calls_dropped_total{reason="queue-full"}'
+        values: '0+1x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "The Dark Factory gateway dropped usage or tool-call records in the last hour"}
+  - name: no records dropped in the last hour - no dropped alert
+    interval: 1m
+    input_series:
+      - series: 'df_gateway_inference_usage_dropped_total{reason="queue-full"}'
+        values: '3x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DarkFactoryRecordsDropped
+        exp_alerts: []
