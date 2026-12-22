@@ -880,6 +880,132 @@ tests:
         exp_alerts:
           - exp_labels: {severity: critical}
             exp_annotations: {summary: "Bastion pull (none reported) has no success for more than 13 hours"}
+  # share usage: above 80 % for 30 minutes (warning; exactly 90 % stays below critical), above 90 % for 15 minutes (critical, the
+  # warning follows later), exactly 80 % stays quiet, an unreadable share (-1) for 1 hour; clean-up run: a non-zero exit code, a
+  # quiet zero, an overdue last run (timestamps relative to the test start; reaching the threshold exactly stays quiet), a recent
+  # run, and no clean-up series at all
+  - name: share above 80 %, exactly 90 %
+    interval: 1m
+    input_series:
+      - series: 'homelab_share_used_ratio{instance="i",job="node-exporter",share="a"}'
+        values: '0.9+0x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HomelabShareUsageHigh
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: HomelabShareUsageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: i, job: node-exporter, share: a}
+            exp_annotations: {summary: "Share a is more than 80 % full"}
+  - name: share above 90 %
+    interval: 1m
+    input_series:
+      - series: 'homelab_share_used_ratio{instance="i",job="node-exporter",share="a"}'
+        values: '0.95+0x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HomelabShareUsageHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HomelabShareUsageHigh
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: i, job: node-exporter, share: a}
+            exp_annotations: {summary: "Share a is more than 90 % full"}
+      - eval_time: 35m
+        alertname: HomelabShareUsageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: i, job: node-exporter, share: a}
+            exp_annotations: {summary: "Share a is more than 80 % full"}
+          - exp_labels: {severity: critical, instance: i, job: node-exporter, share: a}
+            exp_annotations: {summary: "Share a is more than 90 % full"}
+  - name: share usage exactly 80 %
+    interval: 1m
+    input_series:
+      - series: 'homelab_share_used_ratio{instance="i",job="node-exporter",share="a"}'
+        values: '0.8+0x120'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: HomelabShareUsageHigh
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: HomelabShareUsageUnreadable
+        exp_alerts: []
+  - name: share usage unreadable
+    interval: 1m
+    input_series:
+      - series: 'homelab_share_used_ratio{instance="i",job="node-exporter",share="a"}'
+        values: '-1+0x90'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: HomelabShareUsageUnreadable
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: HomelabShareUsageUnreadable
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: i, job: node-exporter, share: a}
+            exp_annotations: {summary: "The usage of share a cannot be read"}
+      - eval_time: 65m
+        alertname: HomelabShareUsageHigh
+        exp_alerts: []
+  - name: share clean-up fails
+    interval: 1m
+    input_series:
+      - series: 'homelab_share_retention_last_exit_code{instance="i",job="node-exporter"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HomelabShareRetentionFailed
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HomelabShareRetentionFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: i, job: node-exporter}
+            exp_annotations: {summary: "The last share clean-up run exited non-zero"}
+  - name: share clean-up succeeds
+    interval: 1m
+    input_series:
+      - series: 'homelab_share_retention_last_exit_code{instance="i",job="node-exporter"}'
+        values: '0+0x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HomelabShareRetentionFailed
+        exp_alerts: []
+  - name: share clean-up overdue
+    interval: 1m
+    input_series:
+      # the last run reaches the threshold exactly at 10m, which does not count: active from 11m, firing from 26m
+      - series: 'homelab_share_retention_last_run_seconds{instance="i",job="node-exporter"}'
+        values: '-129000+0x40'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HomelabShareRetentionStale
+        exp_alerts: []
+      - eval_time: 26m
+        alertname: HomelabShareRetentionStale
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: i, job: node-exporter}
+            exp_annotations: {summary: "The share clean-up run is overdue, or no run is reported"}
+  - name: share clean-up ran recently
+    interval: 1m
+    input_series:
+      - series: 'homelab_share_retention_last_run_seconds{instance="i",job="node-exporter"}'
+        values: '-3600+0x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HomelabShareRetentionStale
+        exp_alerts: []
+  - name: share clean-up reports nothing
+    interval: 1m
+    input_series:
+      - series: 'up{job="unrelated"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HomelabShareRetentionStale
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "The share clean-up run is overdue, or no run is reported"}
   # media errors: a count that exists from the first sample on stays quiet, any rise fires for 24 hours, a drop stays quiet
   - name: disk media errors known count
     interval: 1m

@@ -247,6 +247,46 @@ spec:
             severity: critical
           annotations:
             summary: 'Bastion pull {{ or $labels.profile "(none reported)" }} has no success for more than 13 hours'
+        # Share metrics that a tool on the bastion writes for the host exporter's textfile collector: the used ratio of each share
+        # (-1 when it cannot be read) and the time and exit code of the last clean-up run. The critical usage alert mutes the
+        # warning of the same name. Stale also fires when no clean-up run is reported at all.
+        - alert: HomelabShareUsageHigh
+          expr: homelab_share_used_ratio > 0.8
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Share {{ $labels.share }} is more than 80 % full"
+        - alert: HomelabShareUsageHigh
+          expr: homelab_share_used_ratio > 0.9
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Share {{ $labels.share }} is more than 90 % full"
+        - alert: HomelabShareUsageUnreadable
+          expr: homelab_share_used_ratio == -1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "The usage of share {{ $labels.share }} cannot be read"
+        - alert: HomelabShareRetentionFailed
+          expr: homelab_share_retention_last_exit_code != 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The last share clean-up run exited non-zero"
+        - alert: HomelabShareRetentionStale
+          expr: |
+            time() - homelab_share_retention_last_run_seconds > 36 * 3600
+              or absent(homelab_share_retention_last_run_seconds)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The share clean-up run is overdue, or no run is reported"
     # SMART of the disks of the hosts outside the cluster (no namespace label: the ScrapeConfig `hosts`), from the textfile collector of
     # the host's node exporter: the Debian package prometheus-node-exporter-collectors runs nvme_metrics.py (NVMe, file nvme.prom) and
     # smartmon.sh (SATA, file smartmon.prom) from its 15-minute timers. A new media error is a rise within 24 hours, so a count a
