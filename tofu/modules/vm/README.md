@@ -11,6 +11,7 @@ Contract of the VM module:
 - Refuses at plan time (resource preconditions) VMID 100, any VMID outside 220-229, the name
   `homeassistantos` in any case, a malformed MAC or import volume. It never manages a guest
   outside the pool.
+- `firewall` (default false) sets the firewall flag on the network device; rules and options are host configuration.
 - Capacity is not checked here: the module cannot see what the hosts already allocate. The
   operator's pre-apply step checks RAM and storage against the plan before anything is applied.
 - Takes no credentials as variables; provider authentication comes from the environment. The one

@@ -43,6 +43,12 @@ variable "ssh_public_key" {
   description = "Public key that the first-boot configuration installs for the admin user. A public key, no credential."
 }
 
+variable "firewall" {
+  type        = bool
+  default     = false
+  description = "Proxmox firewall flag of the network device (default false)."
+}
+
 variable "started" {
   type        = bool
   default     = true

@@ -61,7 +61,7 @@ resource "proxmox_virtual_environment_vm" "this" {
     bridge      = "vmbr0"
     mac_address = var.mac_address
     model       = "virtio"
-    firewall    = false
+    firewall    = var.firewall
   }
 
   # native first-boot configuration: no snippets, no credential
