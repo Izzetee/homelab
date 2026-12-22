@@ -93,10 +93,19 @@ volumes:
   idleTtlSeconds: 604800
 network:
   allowPlainHttp: false
+logging:
+  format: json
 telemetry:
   metrics:
     serviceMonitor:
       enabled: false
+  traces:
+    enabled: true
+    sampler: parentbased_traceidratio
+    samplerArg: '0.1'
+  otlp:
+    endpoint: http://alloy.monitoring.svc:4317
+    insecure: true
 tls:
   ca:
     create: false
@@ -108,6 +117,11 @@ httpRoute:
 networkPolicy:
   ingressController:
     allowAll: false
+  metricsScraper:
+    namespaceSelector:
+      kubernetes.io/metadata.name: monitoring
+    podSelector:
+      app.kubernetes.io/name: prometheus
 gateway:
   blockedCidrs: []
 lifecycleEvents:

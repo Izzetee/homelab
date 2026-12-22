@@ -63,7 +63,16 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-    
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9464
 
 ---
 # Source: dark-factory/templates/netpol.yaml
@@ -107,7 +116,16 @@ spec:
       ports:
         - protocol: TCP
           port: 9444
-    
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9464
 
 ---
 # Source: dark-factory/templates/sandbox-namespace.yaml
@@ -677,7 +695,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: DF_LOG_FORMAT
-              value: "text"
+              value: "json"
             - name: RUST_LOG
               value: "info"
             - name: OTEL_SERVICE_NAME
@@ -687,7 +705,17 @@ spec:
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
             - name: OTEL_TRACES_EXPORTER
-              value: "none"
+              value: "otlp"
+            - name: OTEL_TRACES_SAMPLER
+              value: "parentbased_traceidratio"
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: "0.1"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://alloy.monitoring.svc:4317"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "grpc"
+            - name: OTEL_EXPORTER_OTLP_INSECURE
+              value: "true"
           args:
             - "--config"
             - "/etc/dark-factory/config.yaml"
@@ -853,7 +881,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: DF_LOG_FORMAT
-              value: "text"
+              value: "json"
             - name: RUST_LOG
               value: "info"
             - name: OTEL_SERVICE_NAME
@@ -863,7 +891,17 @@ spec:
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
             - name: OTEL_TRACES_EXPORTER
-              value: "none"
+              value: "otlp"
+            - name: OTEL_TRACES_SAMPLER
+              value: "parentbased_traceidratio"
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: "0.1"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://alloy.monitoring.svc:4317"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "grpc"
+            - name: OTEL_EXPORTER_OTLP_INSECURE
+              value: "true"
           args:
             - "--config"
             - "/etc/dark-factory/config.yaml"
@@ -1156,7 +1194,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: DF_LOG_FORMAT
-              value: "text"
+              value: "json"
             - name: RUST_LOG
               value: "info"
           args:
