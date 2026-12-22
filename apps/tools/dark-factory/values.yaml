@@ -43,21 +43,21 @@ sandbox:
       memory: 1Gi
       ephemeral-storage: 1Gi
     limits:
-      cpu: 1500m
-      memory: 1536Mi
+      cpu: 2
+      memory: 2304Mi
       ephemeral-storage: 5Gi
 sandboxNamespace:
   storageClass: local-path
-  pvcSize: 10Gi
+  pvcSize: 4Gi
   readOnlyDataSizeLimit: 5Gi
   resourceQuota:
-    pods: '2'
-    requestsCpu: '1'
-    requestsMemory: 2Gi
-    limitsCpu: '3'
-    limitsMemory: 3Gi
-    requestsStorage: 40Gi
-    persistentVolumeClaims: '4'
+    pods: '4'
+    requestsCpu: '2'
+    requestsMemory: 4Gi
+    limitsCpu: '6'
+    limitsMemory: 7Gi
+    requestsStorage: 44Gi
+    persistentVolumeClaims: '11'
 enforcement:
   mode: kubernetes
 clusterTargets:
@@ -86,10 +86,10 @@ secretStore:
   plugins: {}
   cacheTtlSeconds: 30
 runs:
-  maxConcurrent: 1
+  maxConcurrent: 2
   maxConcurrentChats: 1
 volumes:
-  retainAfterCloseSeconds: 86400
+  retainAfterCloseSeconds: 3600
   idleTtlSeconds: 604800
 network:
   allowPlainHttp: false

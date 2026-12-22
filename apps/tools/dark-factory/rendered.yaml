@@ -165,13 +165,13 @@ metadata:
     app.kubernetes.io/version: "2026.12.6"
 spec:
   hard:
-    pods: "2"
-    requests.cpu: "1"
-    requests.memory: "2Gi"
-    limits.cpu: "3"
-    limits.memory: "3Gi"
-    requests.storage: "40Gi"
-    persistentvolumeclaims: "4"
+    pods: "4"
+    requests.cpu: "2"
+    requests.memory: "4Gi"
+    limits.cpu: "6"
+    limits.memory: "7Gi"
+    requests.storage: "44Gi"
+    persistentvolumeclaims: "11"
 
 ---
 # Source: dark-factory/templates/rbac.yaml
@@ -278,7 +278,7 @@ data:
       instanceNamespace: "dark-factory"
       serviceAccountName: "dark-factory-sandbox"
       storageClass: "local-path"
-      pvcSize: "10Gi"
+      pvcSize: "4Gi"
       readOnlyDataSizeLimit: "5Gi"
       runtimeClassName: "gvisor"
       issuerName: "dark-factory-ca"
@@ -297,13 +297,13 @@ data:
           "ephemeral-storage": "1Gi"
           "memory": "1Gi"
         limits:
-          "cpu": "1500m"
+          "cpu": "2"
           "ephemeral-storage": "5Gi"
-          "memory": "1536Mi"
+          "memory": "2304Mi"
     runs:
       keepAliveSeconds: 600
       chatKeepAliveSeconds: 1800
-      maxConcurrent: 1
+      maxConcurrent: 2
       maxConcurrentChats: 1
       maxAutoResumes: 3
     scheduling:
@@ -318,7 +318,7 @@ data:
       maxImageBytes: 3932160
       maxPerTask: 50
     volumes:
-      retainAfterCloseSeconds: 86400
+      retainAfterCloseSeconds: 3600
       idleTtlSeconds: 604800
     network:
       allowPlainHttp: false
@@ -653,7 +653,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 40272a27f0846515605edd66fd8b9b2aa06c15882ce0ed0b3fac32c51d2b16e0
+        checksum/config: d6383020486b4bcfe710d7592990b53687a51ffbbd0c4cf54a386f090f5354cd
       labels:
         helm.sh/chart: dark-factory-2026.12.6
         app.kubernetes.io/name: dark-factory
@@ -842,7 +842,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 40272a27f0846515605edd66fd8b9b2aa06c15882ce0ed0b3fac32c51d2b16e0
+        checksum/config: d6383020486b4bcfe710d7592990b53687a51ffbbd0c4cf54a386f090f5354cd
       labels:
         helm.sh/chart: dark-factory-2026.12.6
         app.kubernetes.io/name: dark-factory
@@ -1118,7 +1118,7 @@ data:
       instanceNamespace: "dark-factory"
       serviceAccountName: "dark-factory-sandbox"
       storageClass: "local-path"
-      pvcSize: "10Gi"
+      pvcSize: "4Gi"
       readOnlyDataSizeLimit: "5Gi"
       runtimeClassName: "gvisor"
       issuerName: "dark-factory-ca"
@@ -1137,9 +1137,9 @@ data:
           "ephemeral-storage": "1Gi"
           "memory": "1Gi"
         limits:
-          "cpu": "1500m"
+          "cpu": "2"
           "ephemeral-storage": "5Gi"
-          "memory": "1536Mi"
+          "memory": "2304Mi"
     runs:
       chatKeepAliveSeconds: 1800
 
