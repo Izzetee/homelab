@@ -161,6 +161,7 @@ spec:
               protocol: TCP
     - toFQDNs:
         - matchName: github.com
+        - matchName: example.com
       toPorts:
         - ports:
             - port: "443"
