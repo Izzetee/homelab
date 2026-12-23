@@ -13,8 +13,8 @@ node_prep_cri_apparmor_k3s_version: v1.37.2+k3s1
 node_prep_wifi: "{{ 'homelab.io/link=wifi' in ((agent_config_yaml | default('{}')) | from_yaml).get('node-label', []) }}"
 # gVisor (group df only): the release archive is checksum-verified before anything runs. `runsc`, `containerd-shim-runsc-v1`
 # and the `gvisor-bin/` directory (the sidecar binaries `runsc` looks for next to itself) go to the bin directory.
-node_prep_gvisor_release: release-20261214.0
-node_prep_gvisor_sha256: b5bd0807826324586e85176de56cecbcd19ef8504fa406f063336c91921c191e
+node_prep_gvisor_release: release-20261222.0
+node_prep_gvisor_sha256: a1cd07aee73c564cb77366a8030dbf2ca2174a7ebe7ef7a42a12559869a2347c
 node_prep_gvisor_url: "https://github.com/gvisor/gvisor/releases/download/{{ node_prep_gvisor_release }}/gvisor-x86_64.tar.bz2"
 node_prep_gvisor_bin_dir: /usr/local/bin
 node_prep_gvisor_cache_dir: /var/cache/node-prep
