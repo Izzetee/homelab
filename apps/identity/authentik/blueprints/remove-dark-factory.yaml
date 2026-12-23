@@ -1,0 +1,25 @@
+# Removes the policy binding, the application, the OIDC provider and the group that the Dark Factory blueprint created. Exactly these four
+# objects, identified as that blueprint identified them; nothing else is named or changed.
+# Kept only until these objects are gone; dropped before any of these names is declared again.
+version: 1
+metadata:
+  name: homelab-remove-dark-factory
+entries:
+  - model: authentik_policies.policybinding
+    state: absent
+    identifiers:
+      target: !Find [authentik_core.application, [slug, dark-factory]]
+      group: !Find [authentik_core.group, [name, board-member]]
+      order: 0
+  - model: authentik_core.application
+    state: absent
+    identifiers:
+      slug: dark-factory
+  - model: authentik_providers_oauth2.oauth2provider
+    state: absent
+    identifiers:
+      name: dark-factory
+  - model: authentik_core.group
+    state: absent
+    identifiers:
+      name: board-member
