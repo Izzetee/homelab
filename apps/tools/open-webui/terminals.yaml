@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: open-terminal
-          image: ghcr.io/open-webui/open-terminal:latest@sha256:20a0a00d71cdd7eefc1309c0cfa2be4a2eb36db3a7911c64830f90ddf731f22b
+          image: ghcr.io/open-webui/open-terminal:0.19.4@sha256:348666ae902584b3945156006965034d5e9007548d9f252a53c587c0a316457b
           command: ["/usr/bin/tini", "--", "bash", "-c"]
           args:
             - |
@@ -125,7 +125,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: open-terminal-mysql
-          image: ghcr.io/open-webui/open-terminal:latest@sha256:20a0a00d71cdd7eefc1309c0cfa2be4a2eb36db3a7911c64830f90ddf731f22b
+          image: ghcr.io/open-webui/open-terminal:0.19.4@sha256:348666ae902584b3945156006965034d5e9007548d9f252a53c587c0a316457b
           command: ["/usr/bin/tini", "--", "bash", "-c"]
           args:
             - |
