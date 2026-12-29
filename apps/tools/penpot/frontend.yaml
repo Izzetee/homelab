@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: frontend
-          image: docker.io/penpotapp/frontend:2.20.0@sha256:5b4669098f62e3d4dffc1fb692322bb3a2e9ba2c9c8f314ae093e45841e2306e
+          image: docker.io/penpotapp/frontend:2.20.2@sha256:abd8ecadae9cb2b57c774fb05ab0afed2dc06ee3a0556783bfdab78f4d82b295
           env:
             - name: PENPOT_PUBLIC_URI
               value: "https://penpot.chill-town.de"

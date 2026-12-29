@@ -32,7 +32,7 @@ spec:
       containers:
         # The probes check the listening socket of the HTTP port (the path itself is checked after rollout).
         - name: mcp
-          image: docker.io/penpotapp/mcp:2.20.0@sha256:b47fb79fb8db9c2a15a4be6325a758f9d0c0ea6683967c73229266ba37b75f55
+          image: docker.io/penpotapp/mcp:2.20.2@sha256:68b8401aee51d8dc91a6060cc6553fef6fe7bee9425e6b852f60440f51c5bd61
           env:
             - name: PENPOT_MCP_SERVER_HOST
               value: "0.0.0.0"
