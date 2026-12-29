@@ -10,6 +10,8 @@
 # exit 1 on any FAIL. A chart or index download that fails with a transient error (HTTP 429, 5xx, GitHub's
 # `618 jwt:expired` of an expired release-asset link, a network timeout or reset) is retried with backoff, 4 attempts
 # in all, each retry printed as `RETRY render ...`; any other error fails at once. No cache: CI keeps no state.
+# After a successful render it runs ci/check-rules.sh on <out-file>: the alert rule tests need the chart default rules of this render.
+# CHECK_RULES=<command> replaces it (self-test).
 # HELM=<command> runs a local helm instead of the pinned image, YQ=<command> a local yq (tests, local use).
 # RENDER_RETRY_DELAY=<seconds> is the first backoff (default 5, doubled per retry; the self-test uses 0).
 # Before the rendering, independent of it: every $APPS_DIR/**/chart.txt (an OCI chart pin, the file Renovate reads) is one line
@@ -111,10 +113,7 @@ while IFS= read -r f; do
     { echo "FAIL render $f is not readable YAML"; exit 1; }
 done < <(find "$APPS_DIR" -type f \( -name '*.yaml' -o -name '*.yml' \) 2>/dev/null | sort)
 
-if [[ ! -s $tmp/jobs.jsonl ]]; then
-  echo "SKIP render no files"
-  exit "$fail"
-fi
+[[ -s $tmp/jobs.jsonl ]] || echo "SKIP render no files"
 
 n=0
 while IFS= read -r job; do
@@ -181,4 +180,5 @@ while IFS= read -r job; do
     fail=1
   fi
 done <"$tmp/jobs.jsonl"
+if [[ $fail == 0 ]]; then APPS_DIR="$APPS_DIR" "${CHECK_RULES:-ci/check-rules.sh}" "$out" || fail=1; fi
 [[ $fail == 0 ]] || exit 1

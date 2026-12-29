@@ -79,7 +79,8 @@ as destinations):
   with a bearer token from the Secret `home-assistant-token` (job `home-assistant`); the token is the Home Assistant user's own long-lived
   token and can call every Home Assistant service, so it belongs to a non-administrator account that may log in only from the local network.
 - Alert rules: `observability/config/rules/homelab-rules.yaml`, unit tests in `observability/config/rules/tests/` (promtool,
-  outside the kustomization). Dashboards of the chart are the defaults for the scraped components; `homelab-overview` is ours.
+  outside the kustomization; CI runs them with the chart's default rules through ci/check-rules.sh). Dashboards of the chart are the
+  defaults for the scraped components; `homelab-overview` is ours.
 - Traces: send OTLP to `alloy.monitoring.svc:4317` (gRPC) or `:4318` (HTTP); Alloy forwards them to Tempo.
 - A first sync of the stack on a new cluster is done by hand, wave by wave: `argocd app diff --core <app>`, namespaces first, then the
   CRDs of `kube-prometheus-stack` (wait until they are `Established`), then the rest of each Application; the Applications sync
