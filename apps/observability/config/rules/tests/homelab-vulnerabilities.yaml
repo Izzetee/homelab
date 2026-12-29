@@ -114,6 +114,25 @@ tests:
             exp_annotations: {summary: "Image docker.io/library/nginx:1.0 has critical vulnerabilities"}
           - exp_labels: {severity: warning, image_registry: docker.io, image_repository: library/nginx, image_tag: "1.0", image_digest: "sha256:ccc"}
             exp_annotations: {summary: "Image docker.io/library/nginx:1.0 has critical vulnerabilities"}
+  - name: only one of the two replica series present, at zero, keeps the alert
+    interval: 10m
+    input_series:
+      - series: 'trivy_image_vulnerabilities{namespace="a",resource_kind="ReplicaSet",resource_name="web-1",image_registry="docker.io",image_repository="library/nginx",image_tag="1.0",image_digest="sha256:aaa",severity="Critical"}'
+        values: '2+0x30'
+      - series: 'kube_replicaset_status_replicas{namespace="a",replicaset="web-1"}'
+        values: '0+0x30'
+      - series: 'trivy_image_vulnerabilities{namespace="a",resource_kind="ReplicaSet",resource_name="web-2",image_registry="docker.io",image_repository="library/nginx",image_tag="1.0",image_digest="sha256:bbb",severity="Critical"}'
+        values: '2+0x30'
+      - series: 'kube_replicaset_status_terminating_replicas{namespace="a",replicaset="web-2"}'
+        values: '0+0x30'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: HomelabImageCriticalVulnerabilities
+        exp_alerts:
+          - exp_labels: {severity: warning, image_registry: docker.io, image_repository: library/nginx, image_tag: "1.0", image_digest: "sha256:aaa"}
+            exp_annotations: {summary: "Image docker.io/library/nginx:1.0 has critical vulnerabilities"}
+          - exp_labels: {severity: warning, image_registry: docker.io, image_repository: library/nginx, image_tag: "1.0", image_digest: "sha256:bbb"}
+            exp_annotations: {summary: "Image docker.io/library/nginx:1.0 has critical vulnerabilities"}
   - name: a ReplicaSet whose pods are gone resolves after keep_firing_for
     interval: 10m
     input_series:

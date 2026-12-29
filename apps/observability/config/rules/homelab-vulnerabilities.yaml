@@ -1,6 +1,6 @@
 # Alerts of the image scanner (series of the Trivy Operator, job `trivy-operator`). One alert per image (registry, repository, tag, digest), however many
 # pods run it; it stays firing while a rescan replaces the report.
-# Series of a ReplicaSet without running or terminating pods (an old revision whose report has not expired yet) are left out; without its replica series nothing is left out.
+# Series of a ReplicaSet without running or terminating pods (an old revision, or a workload scaled to zero) are left out; without its replica series nothing is left out.
 # Unit tests: tests/homelab-vulnerabilities.yaml (promtool).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
