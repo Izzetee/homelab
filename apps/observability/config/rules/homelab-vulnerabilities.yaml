@@ -1,5 +1,7 @@
 # Alerts of the image scanner (series of the Trivy Operator, job `trivy-operator`). One alert per image (registry, repository, tag, digest), however many
-# pods run it; it stays firing while a rescan replaces the report. Unit tests: tests/homelab-vulnerabilities.yaml (promtool).
+# pods run it; it stays firing while a rescan replaces the report.
+# Series of a ReplicaSet without running or terminating pods (an old revision whose report has not expired yet) are left out; without its replica series nothing is left out.
+# Unit tests: tests/homelab-vulnerabilities.yaml (promtool).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -10,7 +12,13 @@ spec:
     - name: homelab-vulnerabilities
       rules:
         - alert: HomelabImageCriticalVulnerabilities
-          expr: max by (image_registry, image_repository, image_tag, image_digest) (trivy_image_vulnerabilities{severity="Critical"}) >= 1
+          expr: |
+            max by (image_registry, image_repository, image_tag, image_digest) (
+              trivy_image_vulnerabilities{severity="Critical"}
+                unless on (namespace, resource_kind, resource_name)
+                  label_replace(label_replace((kube_replicaset_status_replicas + kube_replicaset_status_terminating_replicas) == 0,
+                    "resource_name", "$1", "replicaset", "(.+)"), "resource_kind", "ReplicaSet", "", "")
+            ) >= 1
           for: 2h
           keep_firing_for: 6h
           labels:
