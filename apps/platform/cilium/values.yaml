@@ -34,7 +34,14 @@ resources:
   requests:
     cpu: 100m
     memory: 256Mi
+# Agent and Envoy DaemonSets replace one node at a time (chart default 2).
+updateStrategy:
+  rollingUpdate:
+    maxUnavailable: 1
 envoy:
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
   resources:
     requests:
       cpu: 50m
