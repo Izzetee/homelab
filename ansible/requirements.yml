@@ -1,7 +1,19 @@
+# Every collection is installed from its git repository at an exact tag, so an install never calls Ansible Galaxy.
+# k3s-ansible 1.3.0 depends on community.general, ansible.posix and ansible.utils; the inventory plugins of
+# community.general import community.library_inventory_filtering_v1.
 collections:
   - name: https://github.com/k3s-io/k3s-ansible.git
     type: git
     version: 1.3.0
-  # Galaxy dependency of k3s-ansible 1.3.0 (>=5.0.0), pinned so that a reinstall gets a known release.
-  - name: ansible.utils
-    version: 6.1.1
+  - name: https://github.com/ansible-collections/ansible.utils.git
+    type: git
+    version: v6.1.1
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 12.1.0
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: 2.1.0
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 1.1.5
