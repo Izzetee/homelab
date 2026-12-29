@@ -38,7 +38,7 @@
       "description": "Git-sourced Ansible collections on GitHub (the ansible-galaxy manager cannot look them up)",
       "managerFilePatterns": ["/^ansible/requirements\\.ya?ml$/"],
       "matchStrings": [
-        "name: https://github\\.com/(?<depName>[A-Za-z0-9_.-]+/[A-Za-z0-9_-]+)(?:\\.git)?\\s+type: git\\s+version: (?<currentValue>[A-Za-z0-9._-]+)"
+        "name: https://github\\.com/(?<depName>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\\.git)?\\s+type: git\\s+version: (?<currentValue>[A-Za-z0-9._-]+)"
       ],
       "datasourceTemplate": "github-tags"
     },
@@ -211,11 +211,11 @@
       "minimumReleaseAgeBehaviour": "timestamp-required"
     },
     {
-      "description": "Automatic merge: external-dns and cert-manager (chart patch and minor)",
+      "description": "Automatic merge: external-dns (chart patch and minor); cert-manager is merged by hand with the platform updates",
       "matchManagers": ["argocd"],
       "matchDatasources": ["helm"],
-      "matchPackageNames": ["external-dns", "cert-manager"],
-      "matchRegistryUrls": ["https://kubernetes-sigs.github.io/external-dns", "https://charts.jetstack.io"],
+      "matchPackageNames": ["external-dns"],
+      "matchRegistryUrls": ["https://kubernetes-sigs.github.io/external-dns"],
       "matchUpdateTypes": ["patch", "minor"],
       "automerge": true,
       "schedule": ["* 0-17 * * 6"],
@@ -251,9 +251,9 @@
       "addLabels": ["needs-user"]
     },
     {
-      "description": "The custom regex managers read the k3s-ansible collection, the OpenTofu version and the gVisor release: same rule",
+      "description": "The custom regex managers read the git-sourced Ansible collections, the OpenTofu version and the gVisor release: same rule",
       "matchManagers": ["custom.regex"],
-      "matchDepNames": ["k3s-io/k3s-ansible", "opentofu/opentofu", "gvisor/gvisor"],
+      "matchDepNames": ["k3s-io/k3s-ansible", "ansible-collections/ansible.utils", "ansible-collections/community.general", "ansible-collections/ansible.posix", "ansible-collections/community.library_inventory_filtering", "opentofu/opentofu", "gvisor/gvisor"],
       "automerge": false,
       "addLabels": ["needs-user"]
     },

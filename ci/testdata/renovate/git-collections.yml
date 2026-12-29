@@ -1,0 +1,14 @@
+# Fixture of the custom manager for git-sourced Ansible collections; not installed.
+collections:
+  - name: https://github.com/example-org/plain-name.git
+    type: git
+    version: 1.0.0
+  - name: https://github.com/example-org/dotted.name.git
+    type: git
+    version: v2.0.0
+  - name: https://github.com/example-org/two.dots_and_under.git
+    type: git
+    version: 3.0.0
+  - name: https://github.com/example-org/no.suffix
+    type: git
+    version: 4.0.0
