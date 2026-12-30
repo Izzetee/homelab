@@ -518,7 +518,7 @@ def access_hosts():
             if e.code != 429 and not 500 <= e.code <= 599:
                 return None  # auth or other request error: final
             cause = f"http-{e.code}"
-        except ValueError:
+        except (ValueError, RecursionError):
             return None  # malformed answer (or a raw certificate error): final
         except (OSError, http.client.HTTPException) as e:
             if isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError):
@@ -528,7 +528,7 @@ def access_hosts():
             return None  # last attempt or past the overall deadline
         print(f"RETRY access read {attempt + 1}/3 {cause}", file=sys.stderr, flush=True)
         time.sleep(pause)
-    info = doc.get("result_info", {}) if isinstance(doc, dict) else None
+    info = (doc.get("result_info") or {}) if isinstance(doc, dict) else None
     pages = info.get("total_pages", 1) if isinstance(info, dict) else None
     if not (isinstance(doc, dict) and doc.get("success") is True and isinstance(doc.get("result"), list)) \
             or type(pages) is not int or pages > 1 or not all(isinstance(a, dict) for a in doc["result"]):
