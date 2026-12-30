@@ -110,7 +110,7 @@ spec:
               protocol: TCP
 ---
 # The gateway: ingress from the sandboxes (proxy and git ports), the control plane and Prometheus; egress to the control plane, the forge host for
-# the git proxy and, for model calls by LAN name, the gateway entity and the model gateway (same reason as in the control plane's policy). Spans go to the trace collector (Alloy, OTLP gRPC).
+# the git proxy, the package registry hosts by exact name and, for model calls by LAN name, the gateway entity and the model gateway (same reason as in the control plane's policy). Spans go to the trace collector (Alloy, OTLP gRPC).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -161,6 +161,14 @@ spec:
               protocol: TCP
     - toFQDNs:
         - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: proxy.golang.org
+        - matchName: registry.npmjs.org
+        - matchName: storage.googleapis.com
       toPorts:
         - ports:
             - port: "443"
