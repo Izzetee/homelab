@@ -382,7 +382,7 @@ data:
             "defaults": {},
             "overrides": []
           },
-          "description": "Tokens per hour as the gateway counts them"
+          "description": "Tokens per hour as the gateway counts them; input includes the cache types"
         },
         {
           "id": 10,
@@ -401,7 +401,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(agentgateway_gen_ai_client_token_usage_sum{client=\"dark-factory\"}[24h])) or vector(0)",
+              "expr": "sum(increase(agentgateway_gen_ai_client_token_usage_sum{client=\"dark-factory\",gen_ai_token_type=~\"input|output\"}[24h])) or vector(0)",
               "legendFormat": "tokens",
               "datasource": {
                 "type": "prometheus",
@@ -421,11 +421,11 @@ data:
                   },
                   {
                     "color": "orange",
-                    "value": 5000000
+                    "value": 30000000
                   },
                   {
                     "color": "red",
-                    "value": 8000000
+                    "value": 60000000
                   }
                 ]
               },
@@ -435,7 +435,7 @@ data:
             },
             "overrides": []
           },
-          "description": "Rolling 24 h estimate from the gateway's metrics, not the balance of the token bucket"
+          "description": "Rolling 24 h estimate from the gateway's metrics, not the balance of the token bucket; input (cache included) plus output"
         },
         {
           "id": 11,
@@ -663,7 +663,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "vector(3)",
+              "expr": "vector(5)",
               "legendFormat": "task and chat limit",
               "datasource": {
                 "type": "prometheus",
