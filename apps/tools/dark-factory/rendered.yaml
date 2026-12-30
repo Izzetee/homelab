@@ -168,8 +168,8 @@ spec:
     pods: "4"
     requests.cpu: "2"
     requests.memory: "4Gi"
-    limits.cpu: "6"
-    limits.memory: "7Gi"
+    limits.cpu: "8"
+    limits.memory: "9Gi"
     requests.storage: "44Gi"
     persistentvolumeclaims: "11"
 
@@ -301,9 +301,9 @@ data:
           "ephemeral-storage": "5Gi"
           "memory": "2304Mi"
     runs:
-      keepAliveSeconds: 600
+      keepAliveSeconds: 60
       chatKeepAliveSeconds: 1800
-      maxConcurrent: 2
+      maxConcurrent: 4
       maxConcurrentChats: 1
       maxAutoResumes: 3
     scheduling:
@@ -653,7 +653,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: d6383020486b4bcfe710d7592990b53687a51ffbbd0c4cf54a386f090f5354cd
+        checksum/config: 52778fe97dfc68e67db840f87ad94b4e43a5132e0749d91fe8cbb547589e4b45
       labels:
         helm.sh/chart: dark-factory-2026.12.6
         app.kubernetes.io/name: dark-factory
@@ -842,7 +842,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: d6383020486b4bcfe710d7592990b53687a51ffbbd0c4cf54a386f090f5354cd
+        checksum/config: 52778fe97dfc68e67db840f87ad94b4e43a5132e0749d91fe8cbb547589e4b45
       labels:
         helm.sh/chart: dark-factory-2026.12.6
         app.kubernetes.io/name: dark-factory

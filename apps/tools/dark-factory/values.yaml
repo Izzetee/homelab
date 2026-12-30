@@ -54,8 +54,8 @@ sandboxNamespace:
     pods: '4'
     requestsCpu: '2'
     requestsMemory: 4Gi
-    limitsCpu: '6'
-    limitsMemory: 7Gi
+    limitsCpu: '8'
+    limitsMemory: 9Gi
     requestsStorage: 44Gi
     persistentVolumeClaims: '11'
 enforcement:
@@ -86,7 +86,8 @@ secretStore:
   plugins: {}
   cacheTtlSeconds: 30
 runs:
-  maxConcurrent: 2
+  keepAliveSeconds: 60
+  maxConcurrent: 4
   maxConcurrentChats: 1
 volumes:
   retainAfterCloseSeconds: 3600
