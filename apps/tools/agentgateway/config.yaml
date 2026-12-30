@@ -96,9 +96,16 @@ llm:
         tokensPerFill: 60
         fillInterval: 60s
         key: apiKey.client
+      # Every rule must admit a request, so this key spreads the dark-factory client over one bucket per second of the hour;
+      # in practice only the 100M rule below limits it.
       - type: tokens
         maxTokens: 10000000
         tokensPerFill: 10000000
+        fillInterval: 24h
+        key: 'apiKey.client == "dark-factory" ? "dark-factory/" + string(request.startTime.getMinutes()) + "/" + string(request.startTime.getSeconds()) : apiKey.client'
+      - type: tokens
+        maxTokens: 100000000
+        tokensPerFill: 100000000
         fillInterval: 24h
         key: apiKey.client
     cors:
