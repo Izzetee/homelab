@@ -29,6 +29,7 @@ export HOME=$t/home TMPDIR=$t/tmp STUB_DIR=$t/state STUB_GH=$G_TOK STUB_ACCESS=$
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$t/endpoint.git.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/Izzetee/homelab.git
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL='18075479+Izzetee@users.noreply.github.com' GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL='18075479+Izzetee@users.noreply.github.com'
 export GIT_CONFIG_GLOBAL=/dev/null
+unset CLOUDFLARE_ACCESS_TOKEN CLOUDFLARE_ACCOUNT_ID # the cases set their own values, never the shell's
 
 # ---- the fixed endpoint: main holds the door code, the gitleaks config and a small tree with one existing app
 cd "$t/src"
@@ -644,7 +645,7 @@ door --dry-run pub-access
 [[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* && $out != *'could not run'* && $(retries) == 0 && $(acc_hits) == 1 ]] && clean_out && ok "public-dns: a 200 with a malformed nested payload: no retry, FAIL public-dns access unreadable" || bad "badshape: rc=$rc hits=$(acc_hits) $out"
 acc_codes
 DOOR_CF_API=http://127.0.0.1:1 door --dry-run pub-access
-[[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* && $(grep -c '^RETRY access read [23]/3 network$' <<<"$out") == 2 && $(retries) == 2 && $(acc_hits) == 0 ]] && ok "public-dns: API unreachable: two RETRY network, FAIL public-dns access unreadable" || bad "unreachable: rc=$rc hits=$(acc_hits) $out"
+[[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* && $(grep -c '^RETRY access read [23]/3 network$' <<<"$out") == 2 && $(retries) == 2 && $(acc_hits) == 0 ]] && clean_out && ok "public-dns: API unreachable: two RETRY network, FAIL public-dns access unreadable" || bad "unreachable: rc=$rc hits=$(acc_hits) $out"
 acc_codes
 mkbranch pub-wild
 pub_route '*.chill-town.de'
