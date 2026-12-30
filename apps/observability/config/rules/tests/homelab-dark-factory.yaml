@@ -1,47 +1,58 @@
 # promtool unit tests of homelab-dark-factory.yaml: per alert one firing case and one silent case; the token budget over several series, token types
-# and models, with a second client and without any series. The rule file list is replaced by the rendered rule files when the tests run.
+# (input includes the cache types, which must not be counted again) and models, with a second client and without any series. The rule file list is
+# replaced by the rendered rule files when the tests run.
 # Series use neutral labels. Token series step every 6 h: the values per step sum to one quarter of the 24 h total.
 rule_files:
   - rules.yml
 evaluation_interval: 1m
 tests:
-  - name: token budget below half the bucket - no alert
+  - name: below the warning level, cache types are part of input - no alert
     interval: 6h
     input_series:
       - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
-        values: '0+725000x5'
+        values: '0+5000000x5'
       - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="output",gen_ai_request_model="model-a"}'
-        values: '0+400000x5'
-      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-b"}'
-        values: '0+100000x5'
+        values: '0+1000000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-b"}'
+        values: '0+1000000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-a"}'
+        values: '0+4500000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_write",gen_ai_request_model="model-b"}'
+        values: '0+900000x5'
     alert_rule_test:
       - eval_time: 30h
         alertname: DarkFactoryTokenBudget
         exp_alerts: []
-  - name: token budget at half the bucket - warning
+  - name: at the warning level - warning
     interval: 6h
     input_series:
       - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
-        values: '0+750000x5'
+        values: '0+5400000x5'
       - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="output",gen_ai_request_model="model-a"}'
-        values: '0+400000x5'
-      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-b"}'
-        values: '0+100000x5'
+        values: '0+1000000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-b"}'
+        values: '0+1100000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-a"}'
+        values: '0+5000000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_write",gen_ai_request_model="model-b"}'
+        values: '0+3000000x5'
     alert_rule_test:
       - eval_time: 30h
         alertname: DarkFactoryTokenBudget
         exp_alerts:
           - exp_labels: {severity: warning}
             exp_annotations: {summary: "Dark Factory token use over the last 24 h (rolling estimate, not the bucket balance) reached the warning level"}
-  - name: token budget at 80 percent of the bucket - warning and critical
+  - name: at the critical level - warning and critical
     interval: 6h
     input_series:
       - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
-        values: '0+1200000x5'
+        values: '0+11000000x5'
       - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="output",gen_ai_request_model="model-a"}'
-        values: '0+600000x5'
-      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-b"}'
-        values: '0+200000x5'
+        values: '0+2000000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-b"}'
+        values: '0+2000000x5'
+      - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input_cache_read",gen_ai_request_model="model-a"}'
+        values: '0+10000000x5'
     alert_rule_test:
       - eval_time: 30h
         alertname: DarkFactoryTokenBudget
@@ -54,7 +65,7 @@ tests:
     interval: 6h
     input_series:
       - series: 'agentgateway_gen_ai_client_token_usage_sum{client="client-b",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
-        values: '0+5000000x5'
+        values: '0+20000000x5'
       - series: 'agentgateway_gen_ai_client_token_usage_sum{client="dark-factory",gen_ai_token_type="input",gen_ai_request_model="model-a"}'
         values: '0+0x5'
     alert_rule_test:
