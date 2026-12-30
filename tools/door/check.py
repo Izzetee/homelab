@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Checks of the publishing door (door.sh).
 
-  check.py commits REPO RANGE_REV... [--all-mode] [--renovate PR_COMMITS.json] [--renovate-merged PROVEN.json] | bot-shas REPO REV... | tree REPO BASE TIP [--all] | text FILE... | ref NAME | merge-paths REPO BASE N TIP | gitleaks REPORT.json
+  check.py commits REPO RANGE_REV... [--all-mode] [--renovate PR_COMMITS.json] [--renovate-merged PROVEN.json] | bot-shas REPO REV... | tree REPO BASE TIP [--all] | text FILE... | ref NAME | merge-paths REPO BASE N TIP | gitleaks REPORT.json | access
 """
 import fnmatch
+import http.client
 import json
 import os
 import posixpath
 import re
 import shlex
+import ssl
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 
@@ -504,12 +507,31 @@ def access_hosts():
         return None
     api = os.environ.get("DOOR_CF_API", "https://api.cloudflare.com/client/v4") if os.environ.get("HOMELAB_DOOR_TEST") == "1" else "https://api.cloudflare.com/client/v4"
     req = urllib.request.Request(f"{api}/accounts/{acct}/access/apps?per_page=1000", headers={"Authorization": f"Bearer {tok}"})
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            doc = json.loads(r.read())
-    except (OSError, ValueError, urllib.error.URLError):
-        return None
-    if not (doc.get("success") is True and isinstance(doc.get("result"), list)) or (doc.get("result_info") or {}).get("total_pages", 1) > 1:
+    doc, t0 = None, time.monotonic()
+    for attempt, pause in ((1, 2), (2, 5), (3, None)):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                doc = json.loads(r.read())
+            break
+        except urllib.error.HTTPError as e:  # first: a subclass of OSError
+            e.close()
+            if e.code != 429 and not 500 <= e.code <= 599:
+                return None  # auth or other request error: final
+            cause = f"http-{e.code}"
+        except ValueError:
+            return None  # malformed answer (or a raw certificate error): final
+        except (OSError, http.client.HTTPException) as e:
+            if isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError):
+                return None  # tls: final
+            cause = "network"
+        if pause is None or time.monotonic() - t0 + pause + 20 > 60:
+            return None  # last attempt or past the overall deadline
+        print(f"RETRY access read {attempt + 1}/3 {cause}", file=sys.stderr, flush=True)
+        time.sleep(pause)
+    info = doc.get("result_info", {}) if isinstance(doc, dict) else None
+    pages = info.get("total_pages", 1) if isinstance(info, dict) else None
+    if not (isinstance(doc, dict) and doc.get("success") is True and isinstance(doc.get("result"), list)) \
+            or type(pages) is not int or pages > 1 or not all(isinstance(a, dict) for a in doc["result"]):
         return None
     return {a.get("domain") for a in doc["result"] if a.get("name") == f"k3s-access-{a.get('domain')}" and isinstance(a.get("domain"), str)}
 
@@ -789,6 +811,8 @@ def main(argv):
             return 1
         elif cmd == "gitleaks" and len(rest) == 1:
             return gitleaks_report(rest[0])
+        elif cmd == "access" and not rest:
+            return 0 if access_hosts() is not None else 1
         else:
             print("FAIL check usage")
             return 2

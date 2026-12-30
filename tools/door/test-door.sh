@@ -150,8 +150,30 @@ out=$(cd "$CL" && "$HD" uninstall 2>&1) || rc=$?
 (cd "$CL" && "$HD" install >/dev/null 2>&1)
 
 # ---- doctor
+python3 tools/door/test/stub-access "$t/state/access.json" >"$t/state/access.port" &
+ACCPID=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s $t/state/access.port ]] && break; sleep 0.3; done
+port=$(head -1 "$t/state/access.port")
+export DOOR_CF_API="http://127.0.0.1:$port"
+printf '[{"name":"k3s-access-other.chill-town.de","domain":"other.chill-town.de"}]' >"$t/state/access.json"
+acc_codes() { printf '%s\n' "$@" >"$t/state/access.json.codes"; : >"$t/state/access.json.hits"; }
+acc_hits() { wc -l <"$t/state/access.json.hits" | tr -d ' '; }
+retries() { grep -c '^RETRY access read' <<<"$out" || true; }
+clean_out() { [[ $out != *"$A_TOK"* && $out != *"$ACC"* && $out != *'127.0.0.1:'* ]]; }
+acc_codes
 door doctor
-[[ $rc == 0 && $out == *"OK door fixed endpoint $(endpoint_main | cut -c1-12)"* && $out == *'OK door push URL'* && $out == *'OK door launcher'* && $out == *'OK door hook'* && $out == *'OK door scan host'* && $out == *'OK entry github'* ]] && ok "doctor: endpoint SHA, push URL, launcher, hook, scan host and the github entry are OK" || bad "doctor: rc=$rc $out"
+[[ $rc == 0 && $out == *"OK door fixed endpoint $(endpoint_main | cut -c1-12)"* && $out == *'OK door push URL'* && $out == *'OK door launcher'* && $out == *'OK door hook'* && $out == *'OK door scan host'* && $out == *'OK entry github'* && $out == *'OK entry cloudflare-access'* ]] && clean_out && ok "doctor: endpoint SHA, push URL, launcher, hook, scan host, the github and cloudflare-access entries are OK" || bad "doctor: rc=$rc $out"
+acc_codes
+rc=0
+out=$(cd "$CL" && entries env -u CLOUDFLARE_ACCESS_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$HD" doctor 2>&1 </dev/null) || rc=$?
+[[ $rc != 0 && $out == *'FAIL entry cloudflare-access'* && $out == *'OK entry github'* && $(acc_hits) == 0 ]] && clean_out && ok "doctor without the cloudflare-access variables: FAIL entry cloudflare-access, no Access request" || bad "doctor no access vars: rc=$rc hits=$(acc_hits) $out"
+acc_codes 429
+door doctor
+[[ $rc == 0 && $out == *'OK entry cloudflare-access'* && $(retries) == 1 && $out == *'RETRY access read 2/3 http-429'* && $(acc_hits) == 2 ]] && clean_out && ok "doctor after one 429: one RETRY, OK entry cloudflare-access" || bad "doctor 429: rc=$rc hits=$(acc_hits) $out"
+acc_codes 401
+door doctor
+[[ $rc != 0 && $out == *'FAIL entry cloudflare-access'* && $(retries) == 0 && $(acc_hits) == 1 ]] && clean_out && ok "doctor with a 401: FAIL entry cloudflare-access, no retry" || bad "doctor 401: rc=$rc hits=$(acc_hits) $out"
+acc_codes
 rc=0
 out=$(cd "$CL" && env -u GH_TOKEN DOOR_SCAN_SSH_KEY="$KEYB" DOOR_SCAN_TARGET=owner${AT}scan.example.invalid DOOR_SCAN_KNOWN_HOST='scan.example.invalid ssh-ed25519 AAAA' "$HD" doctor 2>&1 </dev/null) || rc=$?
 [[ $rc != 0 && $out == *'FAIL entry github'* && $out == *'OK door scan host'* ]] && ok "doctor without GH_TOKEN gives FAIL entry github, the rest OK" || bad "doctor no github, rc=$rc $out"
@@ -577,12 +599,6 @@ out=$(cd "$CL" && env -u GH_TOKEN DOOR_SCAN_SSH_KEY="$KEYB" DOOR_SCAN_TARGET=o${
 [[ $rc != 0 && $out == *'FAIL entry github'* && ! -e $t/endpoint.git/refs/heads/scanok ]] && ok "a push without GH_TOKEN gives FAIL entry github, nothing pushed" || bad "no gh token, rc=$rc $out"
 
 # ---- public routes (spec "Public routes need a live Access application")
-python3 tools/door/test/stub-access "$t/state/access.json" >"$t/state/access.port" &
-ACCPID=$!
-for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s $t/state/access.port ]] && break; sleep 0.3; done
-port=$(head -1 "$t/state/access.port")
-export DOOR_CF_API="http://127.0.0.1:$port"
-printf '[{"name":"k3s-access-other.chill-town.de","domain":"other.chill-town.de"}]' >"$t/state/access.json"
 pub_route() { put apps/tools/demo/public.yaml "apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -611,10 +627,25 @@ pub_route other.chill-town.de
 commit "Opt another route in"
 door --dry-run pub-access
 [[ $rc == 0 && $out == *'PLAN push pub-access'* ]] && ok "an opted-in route with k3s-access-<host> (live read): accepted" || bad "with access: rc=$rc $out"
-: >"$t/state/access.json.down"
+acc_codes 503
 door --dry-run pub-access
-[[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* ]] && ok "the Access applications unreadable: FAIL public-dns access unreadable" || bad "access unreadable: rc=$rc $out"
-rm -f "$t/state/access.json.down"
+[[ $rc == 0 && $out == *'PLAN push pub-access'* && $(retries) == 1 && $out == *'RETRY access read 2/3 http-503'* && $(acc_hits) == 2 ]] && clean_out && ok "public-dns: one 503 then 200: one RETRY, accepted" || bad "503 once: rc=$rc hits=$(acc_hits) $out"
+acc_codes 503 503 503
+door --dry-run pub-access
+[[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* && $(retries) == 2 && $(acc_hits) == 3 ]] && clean_out && ok "public-dns: three 503: two RETRY, FAIL public-dns access unreadable" || bad "503 x3: rc=$rc hits=$(acc_hits) $out"
+acc_codes 401
+door --dry-run pub-access
+[[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* && $(retries) == 0 && $(acc_hits) == 1 ]] && clean_out && ok "public-dns: 401: no retry, FAIL public-dns access unreadable" || bad "401: rc=$rc hits=$(acc_hits) $out"
+acc_codes badjson
+door --dry-run pub-access
+[[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* && $(retries) == 0 && $(acc_hits) == 1 ]] && clean_out && ok "public-dns: a 200 that is not JSON: no retry, FAIL public-dns access unreadable" || bad "badjson: rc=$rc hits=$(acc_hits) $out"
+acc_codes badshape
+door --dry-run pub-access
+[[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* && $out != *'could not run'* && $(retries) == 0 && $(acc_hits) == 1 ]] && clean_out && ok "public-dns: a 200 with a malformed nested payload: no retry, FAIL public-dns access unreadable" || bad "badshape: rc=$rc hits=$(acc_hits) $out"
+acc_codes
+DOOR_CF_API=http://127.0.0.1:1 door --dry-run pub-access
+[[ $rc != 0 && $out == *'FAIL public-dns access unreadable'* && $(grep -c '^RETRY access read [23]/3 network$' <<<"$out") == 2 && $(retries) == 2 && $(acc_hits) == 0 ]] && ok "public-dns: API unreachable: two RETRY network, FAIL public-dns access unreadable" || bad "unreachable: rc=$rc hits=$(acc_hits) $out"
+acc_codes
 mkbranch pub-wild
 pub_route '*.chill-town.de'
 commit "Opt a wildcard in"
@@ -1539,7 +1570,7 @@ commit "A clean canary run"
 reset_stubs
 door canary
 for c in "$G_TOK" "$A_TOK" "$KEYB" "$(printf 'canary-ssh-key-%s' "$Q")"; do
-  if [[ $out == *"$c"* ]] || grep -qF -- "$c" "$t/state/ssh-argv.log" "$t/state/gh-argv.log" "$t/state/gh-requests.log" 2>/dev/null || grep -rqF -- "$c" "$t/tmp" "$CL/.git" 2>/dev/null; then bad "a canary reached the output, a stub's arguments, the clone's git directory or a temp file"; fi
+  if [[ $out == *"$c"* ]] || grep -qF -- "$c" "$t/state/ssh-argv.log" "$t/state/gh-argv.log" "$t/state/gh-requests.log" "$t/state/access.json.hits" 2>/dev/null || grep -rqF -- "$c" "$t/tmp" "$CL/.git" 2>/dev/null; then bad "a canary reached the output, a stub's arguments, the clone's git directory or a temp file"; fi
 done
 [[ $rc == 0 ]] && ok "a clean push with canary credentials in the environment: no token, key or value in the output, any stub's arguments, a temp file or the git directory" || bad "canary run: rc=$rc $out"
 [[ -z $(ls -A "$t/tmp") ]] && ok "no temp directory is left behind" || bad "temp left: $(ls "$t/tmp")"

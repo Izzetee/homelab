@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A tiny stand-in for the Cloudflare Access API: GET /accounts/<id>/access/apps answers the applications of the file given as the first argument.
-Prints its port on the first line, refuses a wrong token with 403, answers 500 while the file `down` exists next to the state."""
+Prints its port on the first line, refuses a wrong token with 403. Each request appends the word `hit` to <state>.hits and pops one answer
+from <state>.codes (one per line): an HTTP status with an empty body, `badjson` (200, not JSON) or `badshape` (200, a list item that is not an object)."""
 import http.server
 import json
 import os
@@ -15,9 +16,26 @@ class H(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if os.path.exists(state + ".down"):
-            self.send_response(500)
-            self.end_headers()
+        with open(state + ".hits", "a", encoding="utf-8") as fh:
+            fh.write("hit\n")
+        queued = []
+        if os.path.exists(state + ".codes"):
+            with open(state + ".codes", encoding="utf-8") as fh:
+                queued = fh.read().split()
+        if queued:
+            with open(state + ".codes", "w", encoding="utf-8") as fh:
+                fh.write("".join(c + "\n" for c in queued[1:]))
+            code = queued[0]
+            if code in ("badjson", "badshape"):
+                body = b"not json" if code == "badjson" else b'{"success": true, "result": ["x"], "result_info": {"total_pages": 1}}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_response(int(code))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
             return
         if self.headers.get("Authorization") != "Bearer " + want or "/access/apps" not in self.path:
             self.send_response(403)

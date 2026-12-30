@@ -115,6 +115,9 @@ doctor_main() {
     if scan_host push/text.txt "$TMP/probe.txt" >/dev/null; then echo "OK door scan host"; else echo "FAIL scan host"; rc=1; fi
   else rc=1; fi
   need_entry github GH_TOKEN && echo "OK entry github" || rc=1
+  if need_entry cloudflare-access CLOUDFLARE_ACCESS_TOKEN CLOUDFLARE_ACCOUNT_ID; then
+    if python3 "$CHK" access; then echo "OK entry cloudflare-access"; else echo "FAIL entry cloudflare-access"; rc=1; fi
+  else rc=1; fi
   return "$rc"
 }
 
