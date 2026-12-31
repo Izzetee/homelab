@@ -184,6 +184,12 @@
       "minimumReleaseAgeBehaviour": "timestamp-required"
     },
     {
+      "description": "The Redis image of Argo CD gets its own branch: in one branch with the caches of affine and wiki it would stop their automatic merge",
+      "matchPackageNames": ["docker.io/library/redis"],
+      "matchFileNames": ["apps/platform/argocd/values.yaml"],
+      "additionalBranchPrefix": "argocd-"
+    },
+    {
       "description": "Automatic merge: the cloudflared image (digest, patch, minor; a CalVer minor is the next monthly release)",
       "matchManagers": ["kubernetes"],
       "matchPackageNames": ["docker.io/cloudflare/cloudflared"],
