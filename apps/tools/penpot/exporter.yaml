@@ -52,6 +52,9 @@ spec:
               value: "1"
             - name: PENPOT_WASM_WORKER_POOL_MAX
               value: "1"
+            # the render worker starts with the first export that needs it
+            - name: PENPOT_WASM_WORKER_POOL_MIN
+              value: "0"
             - name: PENPOT_SECRET_KEY
               valueFrom:
                 secretKeyRef:
@@ -76,7 +79,7 @@ spec:
               cpu: 500m
               memory: 1Gi
             limits:
-              memory: 1536Mi
+              memory: 2560Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
