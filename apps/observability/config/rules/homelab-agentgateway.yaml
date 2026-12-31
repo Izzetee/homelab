@@ -35,7 +35,7 @@ spec:
           annotations:
             summary: "The agentgateway configuration on disk failed to load"
         - alert: AgentgatewayAdminForward
-          expr: count(agentgateway_requests_total{route!~"internal/ui|internal/ui-login|unknown|internal/llm:request"}) > 0
+          expr: count(agentgateway_requests_total{route!~"internal/ui|internal/ui-login|unknown|internal/llm:request|default/mcp-penpot-[ab]"}) > 0
           labels:
             severity: warning
           annotations:
