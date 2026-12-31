@@ -16,8 +16,8 @@ images:
     newTag: 5555793ce686a130ff3f65218e2cea232557ec24
     digest: sha256:b87b42a1667db9a333b62431171ae22ec6f9648c8cdc7bed7f219214b4fa1809
   - name: ghcr.io/izzetee/lawnews/frontend
-    newTag: 5555793ce686a130ff3f65218e2cea232557ec24
-    digest: sha256:f1fafecfb5eab8522fd0402ef73f40b589834cc9e742145f6ee82a91c5988c03
+    newTag: b0d18da70f1e9779610058ffaee62333e0b0f86c
+    digest: sha256:924d062aab01f0a3d5e28044fdf3ffe7cc393d83cb5d353af5db30326812e228
 components:
   - ../../_backup-hook/single
   - ../../_restore-check/pg
