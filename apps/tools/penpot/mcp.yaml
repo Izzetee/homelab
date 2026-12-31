@@ -38,6 +38,8 @@ spec:
               value: "0.0.0.0"
             - name: PENPOT_MCP_LOG_LEVEL
               value: "warn"
+            - name: PENPOT_MCP_EXPORT_SHAPE_MAX_PARALLEL_REQUESTS
+              value: "2"
             - name: HOME
               value: /tmp
           ports:

@@ -39,7 +39,10 @@ spec:
             - name: PENPOT_PUBLIC_URI
               value: "https://penpot.chill-town.de"
             - name: PENPOT_FLAGS
-              value: "enable-login-with-oidc enable-oidc-registration disable-registration disable-login-with-password disable-email-verification disable-admin-console disable-telemetry enable-mcp"
+              value: "enable-login-with-oidc enable-oidc-registration disable-registration disable-login-with-password disable-email-verification disable-admin-console disable-telemetry enable-mcp enable-auto-file-snapshot"
+            # automatic file versions: the state is also stored before every n-th save
+            - name: PENPOT_AUTO_FILE_SNAPSHOT_EVERY
+              value: "20"
             - name: JAVA_OPTS
               value: "-Xms512m -Xmx2g"
             - name: PENPOT_TELEMETRY_ENABLED
