@@ -160,8 +160,3 @@ worker:
         secretKeyRef:
           name: authentik-oidc-clients
           key: pipimink
-    - name: AUTHENTIK_OIDC_DARK_FACTORY_SECRET
-      valueFrom:
-        secretKeyRef:
-          name: authentik-oidc-clients
-          key: dark-factory
