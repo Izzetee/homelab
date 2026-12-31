@@ -50,11 +50,6 @@ spec:
               value: "1024"
             - name: PENPOT_DISABLE_IPV6_LISTEN
               value: "true"
-            # Penpot's content security policy, enforced; the extra script source (quotes included) is for the plugin runtime.
-            - name: PENPOT_CSP_MODE
-              value: "enforce"
-            - name: PENPOT_CSP_SCRIPT_SRC_EXTRA
-              value: "'unsafe-eval'"
           ports:
             - name: http
               containerPort: 8080
