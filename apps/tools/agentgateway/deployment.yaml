@@ -97,6 +97,16 @@ spec:
                 secretKeyRef:
                   name: ui-oidc
                   key: cookie-secret
+            - name: AGW_HASH_DF_PENPOT_A
+              valueFrom:
+                secretKeyRef:
+                  name: virtual-key-hashes
+                  key: AGW_HASH_DF_PENPOT_A
+            - name: AGW_HASH_DF_PENPOT_B
+              valueFrom:
+                secretKeyRef:
+                  name: virtual-key-hashes
+                  key: AGW_HASH_DF_PENPOT_B
           ports:
             - name: http
               containerPort: 4000
@@ -123,7 +133,7 @@ spec:
               cpu: 50m
               memory: 96Mi
             limits:
-              memory: 256Mi
+              memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -141,6 +151,9 @@ spec:
               readOnly: true
             - name: foundry-key
               mountPath: /var/run/agentgateway/foundry
+              readOnly: true
+            - name: penpot-mcp
+              mountPath: /var/run/agentgateway/penpot
               readOnly: true
             - name: oidc-jwks
               mountPath: /var/run/agentgateway/oidc
@@ -174,6 +187,16 @@ spec:
             items:
               - key: FOUNDRY_API_KEY
                 path: FOUNDRY_API_KEY
+                mode: 288
+        - name: penpot-mcp
+          secret:
+            secretName: penpot-mcp
+            items:
+              - key: penpot-a
+                path: penpot-a
+                mode: 288
+              - key: penpot-b
+                path: penpot-b
                 mode: 288
         - name: oidc-jwks
           configMap:

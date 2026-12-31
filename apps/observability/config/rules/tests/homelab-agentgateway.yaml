@@ -160,3 +160,32 @@ tests:
       - eval_time: 15m
         alertname: AgentgatewayAdminForward
         exp_alerts: []
+  - name: known route mcp-penpot-a
+    interval: 1m
+    input_series:
+      - series: 'agentgateway_requests_total{listener="default",route="default/mcp-penpot-a",status="200"}'
+        values: '1+1x19'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: AgentgatewayAdminForward
+        exp_alerts: []
+  - name: known route mcp-penpot-b
+    interval: 1m
+    input_series:
+      - series: 'agentgateway_requests_total{listener="default",route="default/mcp-penpot-b",status="200"}'
+        values: '1+1x19'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: AgentgatewayAdminForward
+        exp_alerts: []
+  - name: unknown route beside the known ones
+    interval: 1m
+    input_series:
+      - series: 'agentgateway_requests_total{listener="default",route="default/mcp-penpot-c",status="200"}'
+        values: '1+1x19'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: AgentgatewayAdminForward
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "A request reached agentgateway through a route that is not built in, on any listener"}

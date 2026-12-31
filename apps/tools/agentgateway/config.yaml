@@ -429,3 +429,84 @@ llm:
         remove:
           - authorization
           - api-key
+routes:
+  - name: mcp-penpot-a
+    gateways: default
+    matches:
+      - path:
+          exact: /mcp/penpot-a
+    policies:
+      apiKey:
+        mode: strict
+        location:
+          header:
+            name: authorization
+            prefix: "Bearer "
+        keys:
+          - keyHash: $AGW_HASH_DF_PENPOT_A
+            metadata:
+              client: dark-factory-penpot-a
+      timeout:
+        backendRequestTimeout: 130s
+      mcpAuthorization:
+        rules:
+          - allow: mcp.tool.name in ["high_level_overview", "penpot_api_info", "execute_code", "export_shape"]
+      mcpGuardrails:
+        processors:
+          - kind: expression
+            methods:
+              tools/call: request
+            condition: mcp.params.name == "execute_code" && mcp.params.arguments.code.contains("penpotMgmt")
+            reject: File management is off for this connection. Use only the file that is open in Penpot, or ask the user to open another one.
+    backends:
+      - mcp:
+          statefulMode: stateless
+          targets:
+            - name: penpot
+              mcp:
+                host: http://penpot-mcp.penpot.svc.cluster.local:4401/mcp
+              policies:
+                backendAuth:
+                  key:
+                    value:
+                      file: /var/run/agentgateway/penpot/penpot-a
+  - name: mcp-penpot-b
+    gateways: default
+    matches:
+      - path:
+          exact: /mcp/penpot-b
+    policies:
+      apiKey:
+        mode: strict
+        location:
+          header:
+            name: authorization
+            prefix: "Bearer "
+        keys:
+          - keyHash: $AGW_HASH_DF_PENPOT_B
+            metadata:
+              client: dark-factory-penpot-b
+      timeout:
+        backendRequestTimeout: 130s
+      mcpAuthorization:
+        rules:
+          - allow: mcp.tool.name in ["high_level_overview", "penpot_api_info", "execute_code", "export_shape"]
+      mcpGuardrails:
+        processors:
+          - kind: expression
+            methods:
+              tools/call: request
+            condition: mcp.params.name == "execute_code" && mcp.params.arguments.code.contains("penpotMgmt")
+            reject: File management is off for this connection. Use only the file that is open in Penpot, or ask the user to open another one.
+    backends:
+      - mcp:
+          statefulMode: stateless
+          targets:
+            - name: penpot
+              mcp:
+                host: http://penpot-mcp.penpot.svc.cluster.local:4401/mcp
+              policies:
+                backendAuth:
+                  key:
+                    value:
+                      file: /var/run/agentgateway/penpot/penpot-b
