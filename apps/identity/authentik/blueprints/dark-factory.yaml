@@ -1,7 +1,8 @@
 # OIDC client of the Dark Factory web UI (declared here, never by the admin UI). The client secret is read from the environment of the
 # worker, which takes it from the store path Dark Factory reads. The redirect URI is exact (strict matching); the code flow only. The
 # profile mapping carries the `groups` claim (group names) in the ID token, from which Dark Factory reads its role. The blueprint declares
-# the group `board-member` and binds the application to it.
+# the group `board-member` and binds the application to it. It also declares the group `admin`, the role name Dark Factory expects for its
+# MCP server pages; the blueprint names no members.
 version: 1
 metadata:
   name: homelab-oidc-dark-factory
@@ -11,6 +12,10 @@ entries:
     state: present
     identifiers:
       name: board-member
+  - model: authentik_core.group
+    state: present
+    identifiers:
+      name: admin
   - model: authentik_providers_oauth2.oauth2provider
     id: provider
     state: present
