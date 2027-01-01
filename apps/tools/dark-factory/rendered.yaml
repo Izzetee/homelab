@@ -333,7 +333,7 @@ data:
       opencode:
         image: "ghcr.io/prskr/dark-factory/opencode-harness:2.5.1@sha256:295ee6cb0ec6cd86eac8ecbf0d750c0881c6c0bbb00b4466cb89511bddd1cb23"
       mistralVibe:
-        image: "ghcr.io/prskr/dark-factory/mistral-vibe-harness:3.2.4@sha256:afde349c30b26f7a5ce69fdb3e3032ee9b4a279cef37b4e0bc3cba021720f1f5"
+        image: "ghcr.io/prskr/dark-factory/mistral-vibe-harness:3.2.9@sha256:ad52336f31dfb3f229478812acdbd48428240a6085ce917d94d0e051c8078992"
     auth:
       issuerUrl: "https://auth.lan.chill-town.de/application/o/dark-factory/"
       clientId: "dark-factory"
@@ -691,7 +691,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: control-plane
-          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.6@sha256:2d1af9a96497bfa29d128315acfe7b401028f6334028b851887ef5d00783f52c"
+          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.7@sha256:ccf24ca0fea051aa28ec7aa85cd50db8d9d6f99f54e28df07862566d8612fa5a"
           imagePullPolicy: IfNotPresent
           env:
             - name: DF_LOG_FORMAT
@@ -812,7 +812,7 @@ spec:
                 path: tls.key
         - name: plugin-github
           image:
-            reference: "ghcr.io/prskr/dark-factory/plugin-github:2026.12.6@sha256:d9be72e93690504fb45972c21b8aecc941d12e8e9792c28fbca6a5a10690b003"
+            reference: "ghcr.io/prskr/dark-factory/plugin-github:2026.12.7@sha256:7308edaa9dc43cc7a7816925aa045287e4d877939adcfc808b15075bd40503a6"
             pullPolicy: IfNotPresent
 
 ---
@@ -877,7 +877,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: gateway
-          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.6@sha256:2d1af9a96497bfa29d128315acfe7b401028f6334028b851887ef5d00783f52c"
+          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.7@sha256:ccf24ca0fea051aa28ec7aa85cd50db8d9d6f99f54e28df07862566d8612fa5a"
           imagePullPolicy: IfNotPresent
           env:
             - name: DF_LOG_FORMAT
@@ -1190,7 +1190,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrate
-          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.6@sha256:2d1af9a96497bfa29d128315acfe7b401028f6334028b851887ef5d00783f52c"
+          image: "ghcr.io/prskr/dark-factory/control-plane:2026.12.7@sha256:ccf24ca0fea051aa28ec7aa85cd50db8d9d6f99f54e28df07862566d8612fa5a"
           imagePullPolicy: IfNotPresent
           env:
             - name: DF_LOG_FORMAT
