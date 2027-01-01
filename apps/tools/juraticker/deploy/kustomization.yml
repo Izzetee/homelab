@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+# Named kustomization.yml on purpose: a component builds only inside an application, never alone. List it last: its init container `dump` takes
+# image, args and env of the backup CronJob's dump container, and the backup components before it expect one CronJob only.
+resources:
+  - cronjob.yaml
+configMapGenerator:
+  - name: juraticker-presync-deploy
+    namespace: juraticker
+    options:
+      disableNameSuffixHash: true
+    files:
+      - deploy.py
+replacements:
+  - source:
+      kind: CronJob
+      name: juraticker-pg-dump
+      fieldPath: spec.jobTemplate.spec.template.spec.containers.[name=dump].image
+    targets:
+      - select:
+          kind: CronJob
+          name: juraticker-presync-deploy
+        fieldPaths:
+          - spec.jobTemplate.spec.template.spec.initContainers.[name=dump].image
+        options:
+          create: true
+  - source:
+      kind: CronJob
+      name: juraticker-pg-dump
+      fieldPath: spec.jobTemplate.spec.template.spec.containers.[name=dump].args
+    targets:
+      - select:
+          kind: CronJob
+          name: juraticker-presync-deploy
+        fieldPaths:
+          - spec.jobTemplate.spec.template.spec.initContainers.[name=dump].args
+        options:
+          create: true
+  - source:
+      kind: CronJob
+      name: juraticker-pg-dump
+      fieldPath: spec.jobTemplate.spec.template.spec.containers.[name=dump].env
+    targets:
+      - select:
+          kind: CronJob
+          name: juraticker-presync-deploy
+        fieldPaths:
+          - spec.jobTemplate.spec.template.spec.initContainers.[name=dump].env
+        options:
+          create: true
