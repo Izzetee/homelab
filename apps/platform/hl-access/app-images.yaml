@@ -1,0 +1,116 @@
+# The update job of juraticker (service account juraticker-deploy) may read and patch the Deployments backend and frontend (Role app-images).
+# The policy limits that patch: per container and init container, matched by name, the part of the image before the first ":" must stay equal
+# to the stored object and the rest must be :<40 hex>@sha256:<64 hex>; the two annotations deploy.homelab.io/good and deploy.homelab.io/tried
+# may change. Everything else must stay equal to the stored object. Requests of every other user are never evaluated. failurePolicy Fail and a
+# Deny binding: when this policy is broken the identity is denied. Object-typed values are compared with dyn() on both sides so the policy's
+# type check stays free of warnings.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: app-images-only
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["deployments"]
+  matchConditions:
+    - name: image-job-only
+      expression: "request.userInfo.username == 'system:serviceaccount:juraticker:juraticker-deploy'"
+  variables:
+    - name: newContainers
+      expression: "object.spec.template.spec.containers"
+    - name: oldContainers
+      expression: "oldObject.spec.template.spec.containers"
+    - name: newInit
+      expression: "object.spec.template.spec.?initContainers.orValue([])"
+    - name: oldInit
+      expression: "oldObject.spec.template.spec.?initContainers.orValue([])"
+  validations:
+    - expression: >-
+        dyn(object.spec).all(k, k == 'template' || (k in dyn(oldObject.spec) && dyn(object.spec)[k] == dyn(oldObject.spec)[k])) &&
+        dyn(oldObject.spec).all(k, k in dyn(object.spec))
+      message: "app-images-only: only images may change (spec)"
+    - expression: >-
+        dyn(object.spec.template).all(k, k == 'spec' || (k in dyn(oldObject.spec.template) && dyn(object.spec.template)[k] == dyn(oldObject.spec.template)[k])) &&
+        dyn(oldObject.spec.template).all(k, k in dyn(object.spec.template))
+      message: "app-images-only: only images may change (pod template)"
+    - expression: >-
+        dyn(object.spec.template.spec).all(k, k == 'containers' || k == 'initContainers' ||
+        (k in dyn(oldObject.spec.template.spec) && dyn(object.spec.template.spec)[k] == dyn(oldObject.spec.template.spec)[k])) &&
+        dyn(oldObject.spec.template.spec).all(k, k in dyn(object.spec.template.spec))
+      message: "app-images-only: only images may change (pod spec)"
+    - expression: >-
+        variables.newContainers.map(c, c.name) == variables.oldContainers.map(c, c.name) &&
+        variables.newContainers.all(c, variables.oldContainers.exists_one(o, o.name == c.name &&
+        dyn(c).all(k, k == 'image' || (k in dyn(o) && dyn(c)[k] == dyn(o)[k])) && dyn(o).all(k, k in dyn(c))))
+      message: "app-images-only: only images may change (containers)"
+    - expression: >-
+        variables.newInit.map(c, c.name) == variables.oldInit.map(c, c.name) &&
+        variables.newInit.all(c, variables.oldInit.exists_one(o, o.name == c.name &&
+        dyn(c).all(k, k == 'image' || (k in dyn(o) && dyn(c)[k] == dyn(o)[k])) && dyn(o).all(k, k in dyn(c))))
+      message: "app-images-only: only images may change (init containers)"
+    - expression: >-
+        variables.newContainers.all(c, variables.oldContainers.exists_one(o, o.name == c.name &&
+        c.image.split(':')[0] == o.image.split(':')[0]) && c.image.matches('^[^:]+:[0-9a-f]{40}@sha256:[0-9a-f]{64}$'))
+      message: "app-images-only: a container image may change only its tag and digest"
+    - expression: >-
+        variables.newInit.all(c, variables.oldInit.exists_one(o, o.name == c.name &&
+        c.image.split(':')[0] == o.image.split(':')[0]) && c.image.matches('^[^:]+:[0-9a-f]{40}@sha256:[0-9a-f]{64}$'))
+      message: "app-images-only: an init container image may change only its tag and digest"
+    - expression: >-
+        object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) &&
+        object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) &&
+        object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) &&
+        object.metadata.?annotations.orValue({}).all(k, k in ['deploy.homelab.io/good', 'deploy.homelab.io/tried'] ||
+        (k in oldObject.metadata.?annotations.orValue({}) &&
+        object.metadata.?annotations.orValue({})[k] == oldObject.metadata.?annotations.orValue({})[k])) &&
+        oldObject.metadata.?annotations.orValue({}).all(k, k in ['deploy.homelab.io/good', 'deploy.homelab.io/tried'] ||
+        k in object.metadata.?annotations.orValue({}))
+      message: "app-images-only: only images may change (metadata)"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: app-images-only
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  policyName: app-images-only
+  validationActions: ["Deny"]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: juraticker-deploy
+  namespace: juraticker
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: app-images
+  namespace: juraticker
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["backend", "frontend"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: app-images
+  namespace: juraticker
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: app-images
+subjects:
+  - kind: ServiceAccount
+    name: juraticker-deploy
+    namespace: juraticker

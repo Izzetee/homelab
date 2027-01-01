@@ -130,6 +130,22 @@ spec:
             severity: warning
           annotations:
             summary: "Backup CronJob {{ $labels.cronjob }} in {{ $labels.namespace }} lost its backup label or was removed"
+        # The update job of an app (CronJob juraticker-presync-deploy) ends successfully only while the newest build is confirmed live, or
+        # waits for a hold. No success for 25 minutes, or none since the CronJob was created. Quiet while the CronJob is suspended.
+        - alert: HomelabAppNotLive
+          expr: |
+            (
+              (time() - kube_cronjob_status_last_successful_time{namespace="juraticker",cronjob="juraticker-presync-deploy"}) > 25 * 60
+              or
+              ((time() - kube_cronjob_created{namespace="juraticker",cronjob="juraticker-presync-deploy"})
+                unless on (namespace, cronjob) kube_cronjob_status_last_successful_time) > 25 * 60
+            )
+              and on (namespace, cronjob) kube_cronjob_spec_suspend == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The newest merge is not confirmed live. Normally the version before it still runs. Rerun its build, or merge again."
         # Restore checks (CronJobs labelled homelab.io/restore-check=true, apps/_restore-check): no recent success, or none since the
         # CronJob was created. A failed run fires the default KubeJobFailed as well.
         - alert: HomelabRestoreCheckTooOld

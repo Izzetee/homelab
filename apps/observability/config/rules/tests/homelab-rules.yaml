@@ -4,6 +4,67 @@ rule_files:
   - rules.yml
 evaluation_interval: 1m
 tests:
+  # update job of an app: no success for 25 minutes (or none since creation) for 5 minutes, quiet while suspended
+  - name: app not live, last success too old
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+      - series: 'kube_cronjob_created{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+      - series: 'kube_cronjob_spec_suspend{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: HomelabAppNotLive
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: HomelabAppNotLive
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: juraticker, cronjob: juraticker-presync-deploy}
+            exp_annotations: {summary: "The newest merge is not confirmed live. Normally the version before it still runs. Rerun its build, or merge again."}
+  - name: app live, recent success
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0+60x60'
+      - series: 'kube_cronjob_created{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+      - series: 'kube_cronjob_spec_suspend{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: HomelabAppNotLive
+        exp_alerts: []
+  - name: app not live, never succeeded
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+      - series: 'kube_cronjob_spec_suspend{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: HomelabAppNotLive
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: HomelabAppNotLive
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: juraticker, cronjob: juraticker-presync-deploy}
+            exp_annotations: {summary: "The newest merge is not confirmed live. Normally the version before it still runs. Rerun its build, or merge again."}
+  - name: app update job suspended
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+      - series: 'kube_cronjob_created{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '0x60'
+      - series: 'kube_cronjob_spec_suspend{namespace="juraticker",cronjob="juraticker-presync-deploy"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: HomelabAppNotLive
+        exp_alerts: []
   # node filesystem above 80 %
   - name: node disk full
     interval: 1m

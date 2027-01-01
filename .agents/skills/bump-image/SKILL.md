@@ -13,6 +13,8 @@ description: Update an image version, from a Renovate pull request or by hand, k
 4. `kustomize build ... | kubeconform -strict`, the image check, then branch, `homelab-door --dry-run`, push, pull request, merge after `ci-ok` (skill `publish`).
 5. Watch the rollout: `Synced`/`Healthy`, the new digest is running (`kubectl get pod -o jsonpath` of the image ID), the app answers.
 
+An app that updates its own images (`ignoreDifferences` on image fields in `apps/_argocd/<app>.yaml`): its `images:` pins are seed values, used only when a Deployment is created. A bump there stays `Synced` and moves nothing; refresh them from the pair the annotation `deploy.homelab.io/good` names.
+
 ## Who merges
 
 - A Renovate pull request (section above) or a manual bump **inside `apps/tools/<app>/`**: you, with `homelab-door merge <n> --expect-head <reviewed sha>` (`--dry-run` first).
