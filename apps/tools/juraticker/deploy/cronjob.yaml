@@ -48,7 +48,7 @@ spec:
               env:
                 # test value "<tag>@<digest> <tag>@<digest>" for backend and frontend; empty: the newest build of main
                 - name: DEPLOY_PIN
-                  value: "0000000000000000000000000000000000000000@sha256:0000000000000000000000000000000000000000000000000000000000000000 b0d18da70f1e9779610058ffaee62333e0b0f86c@sha256:924d062aab01f0a3d5e28044fdf3ffe7cc393d83cb5d353af5db30326812e228"
+                  value: ""
               resources:
                 requests:
                   cpu: 10m
