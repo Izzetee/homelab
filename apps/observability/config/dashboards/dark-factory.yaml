@@ -663,7 +663,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "vector(5)",
+              "expr": "vector(4)",
               "legendFormat": "task and chat limit",
               "datasource": {
                 "type": "prometheus",

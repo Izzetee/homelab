@@ -51,11 +51,11 @@ sandboxNamespace:
   pvcSize: 4Gi
   readOnlyDataSizeLimit: 5Gi
   resourceQuota:
-    pods: '4'
-    requestsCpu: '2'
-    requestsMemory: 4Gi
-    limitsCpu: '8'
-    limitsMemory: 9Gi
+    pods: '5'
+    requestsCpu: 2500m
+    requestsMemory: 5Gi
+    limitsCpu: '10'
+    limitsMemory: 11520Mi
     requestsStorage: 44Gi
     persistentVolumeClaims: '11'
 enforcement:
@@ -87,7 +87,7 @@ secretStore:
   cacheTtlSeconds: 30
 runs:
   keepAliveSeconds: 60
-  maxConcurrent: 4
+  maxConcurrent: 3
   maxConcurrentChats: 1
 volumes:
   retainAfterCloseSeconds: 3600
