@@ -132,6 +132,8 @@ spec:
             app.kubernetes.io/component: backend
         - matchLabels:
             app.kubernetes.io/component: pg-dump
+        - matchLabels:
+            app.kubernetes.io/component: deploy
       toPorts:
         - ports:
             - port: "5432"
@@ -174,4 +176,41 @@ spec:
       toPorts:
         - ports:
             - port: "5432"
+              protocol: TCP
+---
+# the image update job (deploy/): the API server, the database for its dump, GitHub with its build logs, and the two public names
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: juraticker-deploy
+  namespace: juraticker
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: deploy
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: juraticker-db18
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: api.github.com
+        - matchPattern: "productionresultssa*.blob.core.windows.net"
+        - matchName: juraticker.chill-town.de
+        - matchName: api-juraticker.chill-town.de
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
