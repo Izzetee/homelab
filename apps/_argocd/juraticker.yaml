@@ -14,6 +14,19 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: juraticker
+  # The update job sets these images in the cluster; the pins in Git are the values a Deployment is created with.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: backend
+      jqPathExpressions:
+        - .spec.template.spec.containers[] | select(.name == "backend") | .image
+    - group: apps
+      kind: Deployment
+      name: frontend
+      jqPathExpressions:
+        - .spec.template.spec.containers[] | select(.name == "frontend") | .image
+        - .spec.template.spec.initContainers[] | select(.name == "web-root") | .image
   syncPolicy:
     automated:
       prune: false
@@ -21,3 +34,4 @@ spec:
     syncOptions:
       - ServerSideApply=true
       - SkipDryRunOnMissingResource=true
+      - RespectIgnoreDifferences=true

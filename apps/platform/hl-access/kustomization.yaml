@@ -12,3 +12,4 @@ resources:
   - probe.yaml
   - ops.yaml
   - node-labels.yaml
+  - app-images.yaml

@@ -19,6 +19,7 @@ restored tables with the live database. Ask for it as one named step of the go, 
 ## Production restore
 
 Only with the owner's go for that exact restore. Scale the app to zero first, restore, scale up, verify health, counts and that one known record exists (a count or yes/no, never the row), and report the sizes.
+An app with its own image job: suspend the job first, then wait until none of its Jobs runs.
 
 ## Never
 
