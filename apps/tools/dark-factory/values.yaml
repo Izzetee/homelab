@@ -72,7 +72,7 @@ plugins:
   github:
     image:
       repository: ghcr.io/prskr/dark-factory/plugin-github
-      tag: 2026.12.6@sha256:d9be72e93690504fb45972c21b8aecc941d12e8e9792c28fbca6a5a10690b003
+      tag: 2026.12.7@sha256:7308edaa9dc43cc7a7816925aa045287e4d877939adcfc808b15075bd40503a6
       digest: ''
     extraHosts: []
     webhookSecret:
