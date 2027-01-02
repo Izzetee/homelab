@@ -35,7 +35,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: n8n
-          image: docker.io/n8nio/n8n:2.50.11@sha256:7c7e05379833719a0956c63d4c729420cb47e872614557df03521b81c0ab0fa5
+          image: docker.io/n8nio/n8n:2.50.22@sha256:a5f07a6d11c071294a9b54e1401e9247b603bf554b077b14b78c13c49445f25b
           env:
             - name: N8N_HOST
               value: agent.chill-town.de
