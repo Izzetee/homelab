@@ -166,8 +166,10 @@ spec:
             - port: "443"
               protocol: TCP
     - toFQDNs:
+        - matchName: index.crates.io
         - matchName: proxy.golang.org
         - matchName: registry.npmjs.org
+        - matchName: static.crates.io
         - matchName: storage.googleapis.com
       toPorts:
         - ports:
