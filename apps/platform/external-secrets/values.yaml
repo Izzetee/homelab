@@ -1,6 +1,6 @@
 # External Secrets Operator. One image serves the controller, the webhook and the cert controller.
 image:
-  tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
+  tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
 installCRDs: true
 metrics:
   # the metrics Service the ServiceMonitor in `monitoring` selects (apps/observability/config/servicemonitors.yaml)
@@ -17,7 +17,7 @@ resources:
     memory: 256Mi
 webhook:
   image:
-    tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
+    tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
   resources:
     requests:
       cpu: 10m
@@ -26,7 +26,7 @@ webhook:
       memory: 256Mi
 certController:
   image:
-    tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
+    tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
   resources:
     requests:
       cpu: 10m
